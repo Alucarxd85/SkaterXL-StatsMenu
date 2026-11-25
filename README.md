@@ -22,7 +22,7 @@ The mod needs **BepInEx 5**. BepInEx is a free tool that lets Skater XL load mod
 
 Then you add the mod itself:
 
-- **Linux:** you build the mod from the source code with a few small commands. You need Mono for this (the steps show how).
+- **Linux:** you build the mod from the source code. One small script (`install.sh`) can do it all for you, including installing Mono if it is missing.
 - **Windows:** you copy the ready-made file, `SkaterXLStatsMenu.dll`, into the game.
 
 ---
@@ -84,8 +84,52 @@ If you see them, BepInEx works.
 
 ## Part 2: Build and install the mod
 
+**First, get the files.** You need `StatsMenu.cs`, `build.sh` and `install.sh` from this project. Put all three in the **same folder**. On this page, click the green **Code** button, then **Download ZIP**, and unzip it. Or use git:
+
+```bash
+git clone https://github.com/Alucarxd85/SkaterXL-StatsMenu.git
+```
+
+Here we use the `Downloads` folder, so copy the three files there.
+
+### The easy way: one script
+
+Open a terminal and type:
+
+```bash
+cd ~/Downloads
+bash install.sh
+```
+
+Typing `bash install.sh` works even when the file is not marked as "executable". If you would rather start it with a double-click or with `./install.sh`, first make it executable: in your file manager, right-click `install.sh`, open **Properties**, then **Permissions**, and turn on the option that lets the file run as a program. Or type `chmod +x install.sh`.
+
+The script does everything for you:
+
+1. It finds your game and checks that BepInEx is installed (Part 1).
+2. It checks if Mono is installed. If it is, it does nothing. If it is not, it installs Mono for you. It works with `pacman` (Arch, CachyOS), `apt` (Debian, Ubuntu), `dnf` (Fedora) and `zypper` (openSUSE), and it asks for your password.
+3. It builds the mod and copies it into the game.
+
+When it works, the last lines look like this:
+
+```
+Built against the game's own .NET libraries.
+Installed: /home/YOUR-NAME/.local/share/Steam/steamapps/common/Skater XL/BepInEx/plugins/SkaterXLStatsMenu.dll
+
+== Done. Start the game and press F9 to open the menu (on a laptop: Fn + F9).
+```
+
+Then start the game and press **F9**. If your game is **not** in the normal Steam folder, tell the script where it is:
+
+```bash
+GAME="/path/to/Skater XL" bash install.sh
+```
+
+### The step-by-step way
+
+Use this if you want to do each step yourself.
+
 **Step 1. Install Mono.**
-Mono has the program (`mcs`) that turns the source code into the mod file. Open a terminal and type:
+Mono has the program (`mcs`) that turns the source code into the mod file. Type:
 
 ```bash
 sudo pacman -S mono
@@ -101,16 +145,7 @@ mcs --version
 
 You should see a version number, like `Mono C# compiler version 6.12`. If you see `command not found`, Mono is not installed. Go back to step 1.
 
-**Step 3. Get the two files.**
-You need `StatsMenu.cs` and `build.sh` from this project. Put both in the **same folder**. On this page, click the green **Code** button, then **Download ZIP**, and unzip it. Or use git:
-
-```bash
-git clone https://github.com/Alucarxd85/SkaterXL-StatsMenu.git
-```
-
-Here we use the `Downloads` folder, so copy the two files there.
-
-**Step 4. Build the mod and install it.**
+**Step 3. Build the mod and install it.**
 Type these three lines, one after the other:
 
 ```bash
@@ -119,7 +154,7 @@ chmod +x build.sh
 ./build.sh
 ```
 
-- `cd ~/Downloads` goes to the folder with your two files.
+- `cd ~/Downloads` goes to the folder with your files.
 - `chmod +x build.sh` lets the script run. You only need this the first time.
 - `./build.sh` builds the mod and copies it into the game for you.
 
@@ -136,15 +171,20 @@ If your game is **not** in the normal Steam folder, tell the script where it is:
 GAME="/path/to/Skater XL" ./build.sh
 ```
 
-**Step 5. Start the game and press F9** to open the menu. (On a laptop, hold **Fn** and press **F9**.)
+**Step 4. Start the game and press F9** to open the menu. (On a laptop, hold **Fn** and press **F9**.)
 
-**To update later:** put the new `StatsMenu.cs` in the same folder and run `./build.sh` again. It replaces the old mod.
+### To update later
+
+Put the new `StatsMenu.cs` in the same folder and run `bash install.sh` (or `./build.sh`) again. It replaces the old mod.
 
 ## If something goes wrong (Linux)
 
 | What you see | What to do |
 |---|---|
-| `mcs not found` | Mono is missing. Do Step 1 above. |
+| `STOP: The Skater XL folder was not found` | Use `GAME="/path/to/Skater XL" bash install.sh`. |
+| `STOP: BepInEx is not installed in the game folder yet` | Do Part 1 first, and start the game once. |
+| `STOP: No known package manager was found` | Install Mono yourself (Step 1 of the step-by-step way), then run `bash install.sh` again. |
+| `mcs not found` | Mono is missing. Run `bash install.sh`, or do Step 1 of the step-by-step way. |
 | `Managed folder not found` | The script cannot find your game. Use `GAME="/path/to/Skater XL" ./build.sh`. |
 | `BepInEx not found` | BepInEx is not installed yet, or you did not start the game once. Do Part 1, steps 3 and 5. |
 | `Permission denied` | Type `chmod +x build.sh` and try again. |
