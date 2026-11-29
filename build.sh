@@ -63,3 +63,7 @@ fi
 mkdir -p "$GAME/BepInEx/plugins"
 cp -f "$OUT" "$GAME/BepInEx/plugins/"
 echo "Installed: $GAME/BepInEx/plugins/SkaterXLStatsMenu.dll"
+# a "fingerprint" of the file (the maker puts it on the release page, so that people can check their download)
+if command -v sha256sum >/dev/null 2>&1; then
+  echo "SHA-256 of the mod file: $(sha256sum "$OUT" | cut -d' ' -f1)"
+fi

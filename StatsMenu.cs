@@ -1,4 +1,4 @@
-// Skater XL Stats Menu v0.10.5 - BepInEx 5 plugin.
+// Skater XL Stats Menu v0.12.16 - BepInEx 5 plugin.
 //
 // A right-side, two-level in-game menu (F9 key; Fn + F9 on laptops) that scales Skater XL's own gameplay settings live.
 // Main list -> pick a category -> a second page opens with the sliders. Blue X (top right) closes it.
@@ -6,6 +6,107 @@
 // Every slider is a MULTIPLIER on the value the game started with, so no knowledge of the game's units
 // is needed. 1.00x = stock. Right-click a slider to reset it. The tick mark on each slider is 1.00x.
 // "Save as default" (Presets) writes BepInEx/config/skaterxl-statsmenu.cfg, which is re-applied on launch.
+//
+// 0.12.16 (0.12.15 plus text only): the Time of day note says what to do when the light looks blocky; two new pages at the end of the main list, "Good to know" and "About"
+//    (notes only; they stay usable while Reverse to Vanilla is on). NOT compiled, NOT tried yet.
+//
+// 0.12.15 (0.12.14 plus three small things, the cloth, hair and flip code are not changed): (1) the built-in default settings (ShippedDefaults) are now the author's newest
+//    slider file (Board forward flip 0.49, Night brightness 1.65, Night light strength 1.4, Building lights 1, Camera zoom 0.97, Cloth sleeve clearance 1, Cloth stiffness 0).
+//    (2) [Clothing] WristCollision starts OFF in a new config file. (3) The menu "Steeze / Style" is now called "Feet and legs" (slider names and the [Style] config section
+//    are not changed), and the recent-changes text on the Updates page is shorter. NOT compiled, NOT tried yet.
+//
+// 0.12.14 (0.12.13 plus one slider): "Board forward flip" on the Flip settings page. When you push the flip stick up a bit while you flip, the game tips the board end over
+//    end (PlayerData.FlipUpdate turns the stick's up speed x AirSettings.boneMult into air.InvertVel, GameplayState_Pop.AddForwardVel adds it to air.ForwardSpeed all through the pop,
+//    AdvanceBufferedRotation turns the board about its own X axis by it). The slider is a multiplier on boneMult: 1.00x = the game, 0 = the board never tips forward. NOT tried yet.
+//
+// 0.12.13 (0.12.12 plus four things for sweaters, hoodies and long sleeves, all in the config file): hoodies, jackets and other heavy tops are held to a Cloth looseness of
+//    0.23x at most (SweaterLooseMax); sweaters and long sleeves (the 411 Crewneck too) get 2.00x more looseness on the body and the forearms, not from the shoulder to the elbow
+//    (LongSleeveLooseAdd; a sweater keeps the limit on its upper arms); a gentle weight (SleeveTopHemWeight) lets their hem hang to the bottom of its leash. NOT tried yet.
+//
+// 0.12.12 (0.12.11 plus the real cause of the pants losing their animation): chino pants made while the legs were together (after a pause or a map change) had
+//    the waist end taken for the hem (free particles 960 instead of 1405, half the leash at the hem). They are now measured again while the skater rides,
+//    until the gap between the legs is clear. NOT tried yet.
+//
+// 0.12.11 (0.12.10 plus two things for the pants): their animation stops after a few minutes of riding. Cause not found in the code; (1) pants never go to sleep
+//    (Unity's sleep threshold, set to 0.0001 as for swinging hair; Clothing/PantsNeverSleep), (2) notes in the log about the pants' leash (written and wanted,
+//    from the hem up) every 45 s while riding. NOT tried yet.
+//
+// 0.12.10 (0.12.9 plus a calm-down for riding switch): the back of a tee builds up and rolls when the skater goes from goofy to switch (regular is fine). The log of
+//    0.12.9 shows no mirroring and correct normals, so the cause is not found; while the game says "switch", light tops get a calmer back (Clothing/SwitchStanceCalm,
+//    default 0.5, 1 = off), and for 2.5 s after each change of stance extra damping. NOT tried yet.
+//
+// 0.12.9 (0.12.8 plus two things): tees deform in regular and switch stance but not in goofy. Nothing in the code treats the stances differently, so: (1) the
+//    log now says, per stance, what the mod sees (stance, switch, whether the skater is mirrored, the shirt's back against the direction of travel);
+//    (2) the shirt's normals are checked when its cloth is made, and turned round if they face inward. NOT tried yet.
+//
+// 0.12.8 (0.12.7 plus two things): every tee should move like the SOVRN Text Tee. (1) The tees in the log are the same model with the same setup; the
+//    difference was the measurement when the cloth is made: one make came out 0.35 m wide with a third fewer free particles (the arms were not down)
+//    and was kept. A tee-sized top measured like that is now made again (twice at most), and held at 0.29 m if it stays wide. (2) Custom tees and shirts with a
+//    finer mesh (3000+ particles) counted as hoodies; a name with tee / shirt / jersey / polo / henley now makes them light tops. NOT tried yet.
+//
+// 0.12.7 (0.12.6 plus one thing): the back of a tee or long sleeve rolled and rippled after some riding at speed. Tees and long sleeves (not hoodies)
+//    now get a wider and calmer pattern on the back, a slower and weaker wandering push, less random jitter, some damping and a stiffer bend
+//    (config Clothing/BackRipple, default 0.45; 1 = like 0.12.6, 0 = flat). Written from the log and a screenshot, NOT tried yet.
+//
+// 0.12.6 (0.12.5 plus one thing): the front hem of a top came out under the pants and hung down behind the seat in a heelflip (it did not happen with
+//    Hem collision off or Clothing physics off, and no cloth slider changed it). A thigh that comes up fast passes through the hem, and the invisible
+//    shape then pushes the hem out on the other side. Now the shapes at the hips and thighs shrink while the legs are raised or swing fast, and grow
+//    back over about a second (config Clothing/RaisedLegShapes, default 0.25 = a quarter of their size, 1 = as before; Clothing/RaisedLegAngle,
+//    default 80 degrees). The log says when it happens. Written from the logs and the tests, NOT tried yet.
+//
+// 0.12.5 (0.12.4 plus two things): (1) sweaters and long sleeves (the game's and custom ones, found by name or by their sleeves; not hoodies) move less:
+//    a smaller leash, less breeze and flutter, a stiffer and better damped cloth (config Clothing/SleeveTopMotion, default 0.5, 1 = as before).
+//    (2) After the game rebuilt the skater the pieces can have no Animator at all: the torso bone by name now prefers spine1, and the hands for
+//    the sleeve hold are found by bone names then. Written from the log, NOT tried yet.
+//
+// 0.12.4 (0.12.3 plus four things): (1) the author's new settings are the recommended and default ones (Cloth looseness 1, Cloth sleeve clearance 1.25,
+//    Cloth stiffness 1, camera light on). (2) After the game rebuilt the skater (the log showed it once, without a pause) the mod could not find the
+//    skeleton's humanoid Animator: the sleeve ends were not held at the wrists and the pants could not be measured. It looks for it properly now.
+//    (3) A top measured with the arms far out is made again once or twice. (4) The downward part of the breeze on clothes is cut to 30% (config
+//    Clothing/DownwardPushScale) and the push is held to 6 m/s^2: a guess at the heelflip "piece falling down". Written from the log, NOT tried yet.
+//
+// 0.12.3 (0.11.3 plus one thing): no clothing physics for pro skaters (not Brandon Westgate) and the female skater: their shirts and pants sit very
+//    close together, and with moving cloth the pants showed through the shirt (small dark patches on the back). Bigger shapes, a seat shape, a back
+//    shape and less movement did not stop it, so their shirts and pants are left as the game draws them. Their hair is not touched. Brandon
+//    Westgate (his clothes were fine) and the custom male skater keep moving clothes. There is nothing for it in the menu; the README says why.
+//    Written from the logs, NOT tried yet.
+//
+// 0.11.3 (0.11.2 plus one change): for the black loading screen that stayed for ever after the edit-skater menu, a second cause. In the log of
+//    the last freeze the hair and clothing were off the skater in time, but the time of day had been set (the overlay object "StatsMenu time of
+//    day" lives in the map scene), and the mod destroyed that overlay when the edit-skater scene loaded. The game switches the objects of the
+//    map back on when it leaves the edit-skater menu; if one of them was destroyed meanwhile that most likely fails, and the game waits for ever.
+//    Now objects of the mod are never destroyed while the game is paused, a scene is changing or the edit-skater scene is loaded: they are hidden
+//    and destroyed when the game runs again. The overlay, moon and night lights are hidden while the edit-skater scene is loaded and shown
+//    again afterwards. The log says which objects of ours are in the scene at both edges, which were kept, and any Unity error or exception
+//    near a scene change. Written from the logs, NOT tried in the game yet.
+//
+// 0.11.2 (0.11.1 plus one change): for the black loading screen that stayed for ever after the edit-skater menu. The log of that freeze showed
+//    that hair, clothing and body shapes were still on the skater when the edit-skater scene loaded (they were taken off a moment too late), and
+//    that every trip where they were taken off at the pause, before the scene loaded, came back at once. Now they come off 0.2 s after time
+//    stops (the pause menu), not after 2 s and not only within a minute of a scene change. They are made again 1.5 s after the game runs.
+//    Only the cloth is taken off at a pause: the camera and the time of day keep working. Written from the logs, NOT tried in the game yet.
+//
+// 0.11.1 (0.11.0 plus notes in the log, nothing else changes): for the black loading screen that sometimes stays for ever after the
+//    edit-skater menu. The log gets (1) "Scene: ..." lines at once when a scene is loaded, unloaded or becomes the active one, with the list of
+//    scenes, the game time, the frame number and the time scale; (2) "Alive: ..." lines every 5 s while the mod is switched off (or time stands
+//    still after a scene change): the game's main thread still runs; (3) "Watch: ..." lines, written by a second thread, when the main thread has
+//    not run Update for 3 s (a freeze or a very long load), and "Watch: the main thread runs again" when it recovers. If "Watch" lines come, the
+//    main thread is blocked; if only "Alive" lines come while the screen stays black, the game is waiting for something. Config Log/SceneNotes = false
+//    switches this off. Written from the game's code, NOT tried in the game yet.
+//
+// 0.11.0 (0.10.5 plus updates and the version number). Written from the game's code, NOT tried in the game yet:
+//    (1) The version ("VERSION 0.11.0") is shown small and grey in the lower left corner of the menu, on every page.
+//    (2) New page "Updates" (last in the list): the status of the update check, a "Check for updates" row, "Open the download page" (opens the
+//    GitHub release page in the browser and copies the link), a switch for the check at game start, what is new in the newest version (the
+//    release notes, cleaned up and cut short) and a short list of recent changes that is part of the mod.
+//    (3) When a newer version is out, a blue UPDATE AVAILABLE shows on the main list (next to Updates), on the first row of the Updates page and
+//    in the lower left corner next to the version (click it to open the Updates page).
+//    SAFETY: the mod only READS from GitHub (one request to api.github.com for the latest release, ten seconds after the game starts, and when
+//    "Check for updates" is pressed). It takes the tag (the version number) and the release notes as text, never opens a link from the answer
+//    (the download page is fixed in the code), and never downloads or installs a file: the person downloads the new version on the release
+//    page. Config Updates/CheckForUpdates = false (or the switch on the Updates page) stops every check. The request goes through Unity's
+//    UnityWebRequest, found by reflection, so nothing breaks if a game does not have it. Releases that are drafts or pre-releases are not offered.
+//    Why no self-installing: the plugin file may be locked while the game runs (not tried), and a download that runs as code needs a checked hash.
 //
 // 0.10.5 (0.10.4 with one slider removed): "Baby pop force" (Pop settings) is gone: the game's babyPopForce has no effect in the game. A saved
 //    value for it in a default or a preset is ignored. The unused field sStyleDetail (a build warning) is gone too.
@@ -458,6 +559,12 @@ using UnityEngine;
 
 namespace SkaterXLStatsMenu
 {
+    // 0.11.0: the version in one place (the plugin attribute and the menu use it)
+    public static class StatsMenuInfo
+    {
+        public const string Version = "0.12.16";
+    }
+
     // 0.10.0: runs after every other LateUpdate (execution order 32000), so the camera settings are put on the camera last.
     [DefaultExecutionOrder(32000)]
     public class StatsMenuLateHook : MonoBehaviour
@@ -470,7 +577,7 @@ namespace SkaterXLStatsMenu
         }
     }
 
-    [BepInPlugin("local.skaterxl.statsmenu", "Skater XL Stats Menu", "0.10.5")]
+    [BepInPlugin("local.skaterxl.statsmenu", "Skater XL Stats Menu", StatsMenuInfo.Version)]
     public class StatsMenuPlugin : BaseUnityPlugin
     {
         // ---------------------------------------------------------------- data model
@@ -585,6 +692,11 @@ namespace SkaterXLStatsMenu
         private float sceneChangedAt = -1000f;
         private string sceneKeyMod = "";
         private bool sceneHeldBefore;
+        private bool sceneOffBefore;                    // 0.11.3: the edit-skater (or loading) scene was loaded at the last check
+        private readonly List<GameObject> graveyard = new List<GameObject>();     // 0.11.3: objects of ours that are hidden and wait to be destroyed
+        private readonly List<GameObject> modHidden = new List<GameObject>();     // 0.11.3: objects of ours switched off while the edit-skater scene is loaded
+        private float graveyardNext;
+        private int graveyardLogs;
         private float clothApplyTimer;
         private bool clothDirty;
 
@@ -605,9 +717,46 @@ namespace SkaterXLStatsMenu
         private float clothProtect = 1f;                // how firmly the wind-facing side is held off the body (multiplier)
         private float clothSleeveClear = 1f;            // how firmly sleeves are kept off the torso (multiplier)
         private ConfigEntry<bool> clothFlipBack;        // swap which side of the model counts as the back
+        private ConfigEntry<float> downPushCfg;         // 0.12.4: how much of the breeze's downward push clothes keep (0..1)
+        private ConfigEntry<float> sleeveTopCfg;        // 0.12.5: how much sweaters and long sleeves move (0..1; 1 = as before)
+        private ConfigEntry<float> sweaterMaxCfg;       // 0.12.13: the most Cloth looseness (x of 2 cm) a hoodie, jacket or other heavy top may use (-1 = no limit)
+        private ConfigEntry<float> longAddCfg;          // 0.12.13: x of looseness added on the body and the forearms of sweaters and long sleeves (not shoulder to elbow)
+        private ConfigEntry<bool> longAddSweatersCfg;   // 0.12.13: sweaters (the 411 Crewneck) count as long sleeves for that addition
+        private ConfigEntry<float> sleeveHemWeightCfg;  // 0.12.13: m/s^2 of weight on sweaters and long sleeves (the hem hangs to the bottom of its leash; 0 = off)
+        private readonly Dictionary<string, int> stanceDiagCount = new Dictionary<string, int>();      // 0.12.9: how often each stance state was noted
+        private float stanceDiagNext;                   // 0.12.9: not before this time (unscaled)
+        private ConfigEntry<float> switchCalmCfg;       // 0.12.10: how much calmer the back of a light top is while riding switch (0..1; 1 = no change)
+        private System.Reflection.PropertyInfo switchProp;      // 0.12.10: PlayerData.IsSwitch, found by name once
+        private System.Reflection.FieldInfo switchField;
+        private bool switchLooked;                      // 0.12.10: the lookup above was done
+        private bool switchSeen;                        // 0.12.10: switchNow holds a real reading
+        private bool switchNow;                         // 0.12.10: the game says the skater rides switch
+        private float switchBlend;                      // 0.12.10: 0..1, eased over a second
+        private float switchReadNext;                   // 0.12.10: the flag is read ten times a second (unscaled time)
+        private float switchFlipUntil;                  // 0.12.10: extra damping lasts until this time (unscaled)
+        private bool switchFlipOn;                      // 0.12.10: the extra damping is written to the light tops
+        private int switchNotes;                        // 0.12.10: log notes about flips so far
+        private ConfigEntry<bool> pantsSleepCfg;        // 0.12.11: pants never go to sleep (Unity's sleep threshold set to 0.0001)
+        private ConfigEntry<float> backRippleCfg;       // 0.12.7: how much the back of tees and long sleeves ripples (0..1; 1 = as before)
+        private ConfigEntry<float> raisedLegCfg;        // 0.12.6: how much of the hip and thigh shapes stays while the legs are raised (0..1; 1 = as before)
+        private ConfigEntry<float> raisedLegAngleCfg;   // 0.12.6: the angle (degrees from the torso) at which a thigh counts as raised
+        private float legShapeScale = 1f;               // 0.12.6: the size of the hip and thigh shapes now (smoothed)
+        private bool legShapeInit;
+        private bool legFlexInit;
+        private float legFlexPrev;
+        private float legSwingHoldUntil;
+        private float legSwingSeen;
+        private bool legShapeShrunk;
+        private int legShapeLogs;
+        private float legShapeNextLog;
+        private readonly Dictionary<int, int> wideTries = new Dictionary<int, int>();       // 0.12.4: per renderer: how often a top measured with the arms out was made again
+        private readonly HashSet<int> animNoted = new HashSet<int>();                        // 0.12.4: pieces whose Animator was found the long way (logged once)
         private ConfigEntry<bool> clothCollide;         // the hem of tops collides with invisible waist and thigh shapes
         private float collideSize = 1f;                 // size of those shapes (multiplier)
         private float collidePush = 1f;                 // how far a hem may be pushed out of the waist and pants (multiplier)
+        private string skaterBodyName = "";             // 0.12.3: the skater's body piece (a pro skater's is called like tomasta_Tom Asta)
+        private bool skaterPro;                         // 0.12.3: the body piece is not male_... or female_...: a pro skater
+        private bool skaterBrandon;                     // 0.12.3: Brandon Westgate: his clothes were fine, so they keep moving
         private ConfigEntry<bool> hairEnabled;          // hair physics on/off
         private ConfigEntry<bool> dreadsMove;           // dreadlocks get hair physics too (off = they stay completely still)
         // How far the hair moves. The slider's 1.00x (its maximum) is HairScale = the amount that looked right: more than
@@ -656,7 +805,7 @@ namespace SkaterXLStatsMenu
         private string popPatchError = "";
 
         // steeze / style (the patch below is static, so everything it reads is static too)
-        private const string StyleGroup = "Steeze / Style";
+        private const string StyleGroup = "Feet and legs";
         private const float StyleShiftMax = 0.10f;      // metres a foot moves along the board at the ends of its slider
         private const float LegMax = 0.92f;             // the longest hip-to-foot distance this code ever asks for
         private const float LegComfort = 0.78f;         // a foot that was shifted along the board is kept within this of the hip
@@ -708,6 +857,7 @@ namespace SkaterXLStatsMenu
         private bool stylesReady;
         private Font uiFont;
         private GUIStyle stTitle, stRow, stLabel, stValue, stHeader, stNote, stX, stField, stBtn;
+        private GUIStyle stVersion, stVersionBlue;       // 0.11.0: the small version text in the lower left corner
         private GUIStyle[] labelSteps, rowSteps, titleSteps; // the same style in smaller sizes, for text that is too long to fit (see FitStyle)
         private Texture2D texPaper, texBlue, texTrack, texShadow, texRule, texInk, texField, texBlueDark;
 
@@ -804,6 +954,11 @@ namespace SkaterXLStatsMenu
             flipStat = Add("Flip settings", "Flip speed", 0.25f, 3f,
                 gc => gc.settings.air.flipSpeed, (gc, v) => gc.settings.air.flipSpeed = v,
                 "The game stops making flips faster at about 1.38x. This mod lets them keep getting faster.");
+            // 0.12.14: the up part of the flip stick tips the board end over end (see the notes at the top); boneMult is used for nothing else in the game
+            Add("Flip settings", "Board forward flip", 0.0f, 2f,
+                gc => gc.settings.air.boneMult, (gc, v) => gc.settings.air.boneMult = v,
+                "How much the board tips forward, end over end, when you push the flip stick up while you flip. 1.00x = the game. It keeps tipping while the board is in the air, " +
+                "so a double flip tips the most. Lower = less. 0 = the board never tips forward. About 0.20x = a small lean.");
             Add("Flip settings", "Scoop speed", 0.25f, 3f,
                 gc => gc.settings.air.scoopSpeed, (gc, v) => gc.settings.air.scoopSpeed = v,
                 "How fast the board spins in a scoop.");
@@ -869,34 +1024,34 @@ namespace SkaterXLStatsMenu
 
             // --- Steeze / Style (legs and feet). The first four are this plugin's own (see "steeze / style" below); the other
             // six are the game's own IK/animation scalers and lerp speeds. Short names, so they fit on one line in the menu.
-            Add("Steeze / Style", "Nose foot position", 0f, 2f,
+            Add("Feet and legs", "Nose foot position", 0f, 2f,
                 gc => 1f, (gc, v) => sNoseShift = (v - 1f) * StyleShiftMax,
                 "Where your front foot stands on the board. 1.00x = the game's own spot. More = closer to the nose. Less = closer to the middle (up to 10 cm).");
-            Add("Steeze / Style", "Tail foot position", 0f, 2f,
+            Add("Feet and legs", "Tail foot position", 0f, 2f,
                 gc => 1f, (gc, v) => sTailShift = (v - 1f) * StyleShiftMax,
                 "Where your back foot stands on the board. 1.00x = the game's own spot. More = closer to the tail. Less = closer to the middle (up to 10 cm).");
-            Add("Steeze / Style", "Trick leg reach", 0.5f, 2f,
+            Add("Feet and legs", "Trick leg reach", 0.5f, 2f,
                 gc => 1f, (gc, v) => sReach = v,
                 "How far your legs stretch while the board flips or spins and a foot is off the board. 1.00x = the game's own pose. More = longer, straighter legs. Less = legs pulled up.");
-            Add("Steeze / Style", "Foot clearance", 0f, 2f,
+            Add("Feet and legs", "Foot clearance", 0f, 2f,
                 gc => 1f, (gc, v) => sClear = v,
                 "Keeps your feet away from the board while it flips or spins in the air. 1.00x = on, 0 = off, more = a bigger gap. It does not change riding or landing.");
-            Add("Steeze / Style", "Foot offset", 0.25f, 2.5f,
+            Add("Feet and legs", "Foot offset", 0.25f, 2.5f,
                 gc => gc.settings.ikOffsetScaler, (gc, v) => gc.settings.ikOffsetScaler = v,
                 "How far your feet are shifted on the board.");
-            Add("Steeze / Style", "Foot offset on pop", 0.0f, 3f,
+            Add("Feet and legs", "Foot offset on pop", 0.0f, 3f,
                 gc => gc.settings.ikPopOffsetScaler, (gc, v) => gc.settings.ikPopOffsetScaler = v,
                 "How far your feet are shifted when you pop.");
-            Add("Steeze / Style", "Leg steeze blend speed", 0.1f, 4f,
+            Add("Feet and legs", "Leg steeze blend speed", 0.1f, 4f,
                 gc => gc.settings.ik_steezeLerpSpeed, (gc, v) => gc.settings.ik_steezeLerpSpeed = v,
                 "How fast your legs change into their trick pose.");
-            Add("Steeze / Style", "Knee rotation speed", 0.1f, 4f,
+            Add("Feet and legs", "Knee rotation speed", 0.1f, 4f,
                 gc => gc.settings.ik_kneeRotationLerpSpeed, (gc, v) => gc.settings.ik_kneeRotationLerpSpeed = v,
                 "How fast your knees turn to follow your legs.");
-            Add("Steeze / Style", "Leg steeze tweak speed", 0.1f, 4f,
+            Add("Feet and legs", "Leg steeze tweak speed", 0.1f, 4f,
                 gc => gc.settings.steezeTweakLerpSpeed, (gc, v) => gc.settings.steezeTweakLerpSpeed = v,
                 "How fast your legs react to style changes during a trick.");
-            Add("Steeze / Style", "Animation tweak speed", 0.1f, 4f,
+            Add("Feet and legs", "Animation tweak speed", 0.1f, 4f,
                 gc => gc.settings.animTweakLerpSpeed, (gc, v) => gc.settings.animTweakLerpSpeed = v,
                 "How fast the animation reacts to style changes.");
 
@@ -1075,7 +1230,7 @@ namespace SkaterXLStatsMenu
             style.Items.Add(NoteItem(() =>
                 "Where your feet stand on the board. 1.00x is the game's own stance. " +
                 "The front foot is the one closer to the nose, whichever way you stand."));
-            style.Items.Add(ActionItem(() => "Style tweaks: " + (styleEnabled.Value ? "ON" : "OFF"), ToggleStyle));
+            style.Items.Add(ActionItem(() => "Foot and leg tweaks: " + (styleEnabled.Value ? "ON" : "OFF"), ToggleStyle));
             style.Items.Add(SliderItem(Find("Nose foot position")));
             style.Items.Add(SliderItem(Find("Tail foot position")));
             style.Items.Add(HeaderItem("Flips and shuvits"));
@@ -1159,7 +1314,8 @@ namespace SkaterXLStatsMenu
             tdc.Stats = stats.FindAll(s => s.Group == "Time of day");
             tdc.Items.Add(NoteItem(() =>
                 "Changes the light on the map. Default is the game's own light. Night adds a moon, lights at street lamps and " +
-                "under ceilings, and a few lights on building walls. It can look different on each map."));
+                "under ceilings, and a few lights on building walls. It can look different on each map. " +
+                "If the light looks blocky, lower Night light limit. If lights far away stay dark, raise it."));
             tdc.Items.Add(ActionItem(() => "Default (game)" + TodMark(Tod.Default), () => SetTod(Tod.Default)));
             tdc.Items.Add(ActionItem(() => "Morning" + TodMark(Tod.Morning), () => SetTod(Tod.Morning)));
             tdc.Items.Add(ActionItem(() => "Noon" + TodMark(Tod.Noon), () => SetTod(Tod.Noon)));
@@ -1195,10 +1351,79 @@ namespace SkaterXLStatsMenu
             foreach (Item it in pre.Items) it.Free = true;
             categories.Add(pre);
 
+            // Updates (0.11.0): reading only; usable while Reverse to Vanilla is on
+            updCat = new Category { Title = "Updates" };
+            updCat.Footer = () => updMsg;
+            updCat.Items.Add(NoteItem(() => UpdateStatusText()));
+            updCat.Items.Add(ActionItem(() => updState == UpState.Available
+                ? "Version " + updLatest + ": UPDATE AVAILABLE"
+                : (updState == UpState.Checking ? "Checking..." : "Check for updates"), UpdateRowClick));
+            updCat.Items.Add(ActionItem(() => "Open the download page", UpdateOpenPage));
+            updCat.Items.Add(ActionItem(() => "Check at game start: " + (updateCheckCfg.Value ? "ON" : "OFF"), ToggleUpdateCheck));
+            updCat.Items.Add(NoteItem(() =>
+                "The mod only reads the newest version number from GitHub. It never downloads or installs anything by itself."));
+            updCat.Items.Add(NoteItem(() =>
+                updState == UpState.Available && updNotes.Length > 0 ? "NEW IN VERSION " + updLatest + ":\n" + updNotes : ""));
+            updCat.Items.Add(HeaderItem("Recent changes"));
+            updCat.Items.Add(NoteItem(() => UpdateChangelog));
+            foreach (Item it in updCat.Items) it.Free = true;
+            categories.Add(updCat);
+
+            // 0.12.16: "Good to know" and "About": notes only, so they work while Reverse to Vanilla is on
+            Category goodCat = new Category { Title = "Good to know" };
+            goodCat.Items.Add(HeaderItem("Experimental"));
+            goodCat.Items.Add(NoteItem(() =>
+                "Clothes, hair and time of day are experimental. If something looks wrong, turn Clothing physics off on the Animation settings page, " +
+                "or pick Default (game) in Time of day."));
+            goodCat.Items.Add(HeaderItem("Clothes can clip"));
+            goodCat.Items.Add(NoteItem(() =>
+                "Every piece of clothing is made differently, and many were not made to move. A shirt can go through the pants or the body, " +
+                "mostly with custom or very loose clothes. Try a lower Cloth looseness, or turn Clothing physics off."));
+            goodCat.Items.Add(HeaderItem("Slow on some maps"));
+            goodCat.Items.Add(NoteItem(() =>
+                "Moving clothes cost speed, and some maps are heavy already. If the game stutters, turn Clothing physics off. Hair can stay on."));
+            goodCat.Items.Add(HeaderItem("Pro skaters"));
+            goodCat.Items.Add(NoteItem(() =>
+                "The clothes of the pro skaters and of the female skater do not move, because they sit too close to the body. " +
+                "Brandon Westgate and the custom male skater keep their moving clothes."));
+            goodCat.Items.Add(HeaderItem("Night"));
+            goodCat.Items.Add(NoteItem(() =>
+                "Night is made by the mod, so it can look different on each map. If the light looks blocky, lower Night light limit. " +
+                "If lights far away stay dark, raise it."));
+            goodCat.Items.Add(HeaderItem("Pauses and menus"));
+            goodCat.Items.Add(NoteItem(() =>
+                "In the Edit skater menu, on loading screens and in pauses, the mod switches itself off. It comes back a few seconds later. " +
+                "This keeps the game from crashing."));
+            goodCat.Items.Add(HeaderItem("More settings"));
+            goodCat.Items.Add(NoteItem(() =>
+                "More settings are in BepInEx/config/local.skaterxl.statsmenu.cfg. Each one has a short explanation. Close the game before you edit it."));
+            foreach (Item it in goodCat.Items) it.Free = true;
+            categories.Add(goodCat);
+
+            Category aboutCat = new Category { Title = "About" };
+            aboutCat.Items.Add(NoteItem(() =>
+                "A mod for Skater XL. It adds a menu on the right side of the screen. With it you can change how the game feels, " +
+                "light the skater with a camera light, and make clothes and hair move."));
+            aboutCat.Items.Add(NoteItem(() =>
+                "This is a fan-made mod. It is not made by the Skater XL developers."));
+            aboutCat.Items.Add(HeaderItem("Credits"));
+            aboutCat.Items.Add(NoteItem(() =>
+                "BepInEx: the free modding tool that this mod runs on. Thank you to the BepInEx team.\n" +
+                "https://github.com/BepInEx/BepInEx\n" +
+                "Get it here: https://github.com/BepInEx/BepInEx/releases"));
+            aboutCat.Items.Add(NoteItem(() =>
+                "Mod creator: Alucardx85\n" +
+                "https://github.com/Alucarxd85/SkaterXL-StatsMenu"));
+            aboutCat.Items.Add(NoteItem(() =>
+                "Bebas Neue: the font of the menu. Copyright 2019 The Bebas Neue Project Authors\n" +
+                "https://github.com/dharmatype/Bebas-Neue"));
+            foreach (Item it in aboutCat.Items) it.Free = true;
+            categories.Add(aboutCat);
+
             // while Reverse to Vanilla is on, every other menu says so at the top (and its sliders and rows are locked)
             foreach (Category c in categories)
             {
-                if (c == pre) continue;
+                if (c == pre || c == updCat || c == goodCat || c == aboutCat) continue;
                 c.Items.Insert(0, NoteItem(() => vanilla
                     ? "REVERSE TO VANILLA IS ON: this menu is locked. Turn it off in Presets."
                     : ""));
@@ -1244,6 +1469,50 @@ namespace SkaterXLStatsMenu
                 "Empty = no scene switches the mod off.");
             clothFlipBack = Config.Bind("Clothing", "FlipBackSide", false,
                 "Swap which side of the clothing counts as the back. Turn this on if the chest moves instead of the back.");
+            downPushCfg = Config.Bind("Clothing", "DownwardPushScale", 0.3f,
+                "How much of the breeze's push DOWN the clothes keep (0 to 1). The breeze goes against the way the skater moves, so it pushes the shirt down " +
+                "while the skater goes up (a pop, a flip), up to 5 m/s^2 and more with a wandering push on top. 0.3 = a third of it; 1 = all of it " +
+                "(how 0.12.3 and older worked). Lower it if a piece of a shirt drops in jumps and flips.");
+            sleeveTopCfg = Config.Bind("Clothing", "SleeveTopMotion", 0.5f,
+                "How much sweaters, crewnecks and long sleeves move (0 to 1), custom ones included (found by their name, or by sleeves that reach the wrists; " +
+                "hoodies and jackets are not included). 0.5 = half the movement, half the wind, a quarter of the flutter, and a stiffer, calmer cloth. " +
+                "1 = like every other top (how 0.12.4 and older worked). Lower it if the sleeves still flap.");
+            sweaterMaxCfg = Config.Bind("Clothing", "SweaterLooseMax", 0.23f,
+                "The most \"Cloth looseness\" (in x, as the slider shows it: 1.00x = 2 cm) that hoodies, jackets and other heavy tops may use, whatever the slider says. " +
+                "0.23 = 0.0046 m (about 0.005). Sweaters like the 411 Crewneck keep it on their upper arms (shoulder to elbow), and on the whole sweater if LongSleeveLooseAdd is 0. " +
+                "-1 = no limit (how 0.12.12 and older worked). Tees and shirts are not limited.");
+            longAddCfg = Config.Bind("Clothing", "LongSleeveLooseAdd", 2f,
+                "How much \"Cloth looseness\" (in x, 1.00x = 2 cm) sweaters and long sleeves get on top of the slider on their BODY and FOREARMS, but not from the shoulder to the elbow. " +
+                "2 = 2.00x more (at most 4.00x in all, 8 cm). 0 = off.");
+            longAddSweatersCfg = Config.Bind("Clothing", "LongSleeveLooseAlsoSweaters", true,
+                "true = a sweater (the 411 Crewneck and its variants) also gets LongSleeveLooseAdd on its body and forearms (its upper arms stay at SweaterLooseMax). " +
+                "false = a sweater is held to SweaterLooseMax everywhere, only long sleeves are looser.");
+            sleeveHemWeightCfg = Config.Bind("Clothing", "SleeveTopHemWeight", 2.5f,
+                "A gentle weight (m/s^2, gravity is 9.8) on sweaters and long sleeves, so that their loose hem hangs to the bottom of its leash and the shirt reaches a bit further " +
+                "down over the hips and the pants (a hem that rides up and shows the waistband). Cloth gravity is off in this mod, so without it a free hem sits anywhere in its leash. " +
+                "0 = off (how 0.12.12 and older worked); up to 6.");
+            backRippleCfg = Config.Bind("Clothing", "BackRipple", 0.45f,
+                "How much the back of tees, shirts and long sleeves ripples and rolls while you ride (0 to 1). The back gets a wandering breeze, a bit of random flutter " +
+                "and a pattern that lets some spots move more than others; at high speed and with high Cloth wind / Cloth flutter that made rolling waves. " +
+                "0.45 = a calmer, wider pattern, a slower and weaker wandering breeze, less random flutter, a little damping; 1 = like 0.12.6 and older; " +
+                "0 = the calmest (the back only swells). Hoodies, jackets, pants and hair are not changed. Raise it if the back looks too still.");
+            switchCalmCfg = Config.Bind("Clothing", "SwitchStanceCalm", 0.5f,
+                "While the game says you ride switch, the back of tees, shirts and long sleeves is made calmer (0 to 1). 1 = no change. 0.5 = the ripples on the back " +
+                "at half (Clothing/BackRipple x 0.5) and the push on the back at 60%; 0 = no ripples and the push at a fifth. For about 2.5 seconds after you change " +
+                "stance the cloth also gets extra damping (0.6 at 0.5, up to 0.8). It eases in and out over a second. " +
+                "Made because the back of a tee built up and rolled when going from goofy to switch. Hoodies, jackets, pants and hair are not changed.");
+            pantsSleepCfg = Config.Bind("Clothing", "PantsNeverSleep", true,
+                "Pants never go to sleep. Unity puts a cloth to sleep when it hardly moves, and a cloth that sleeps stops moving (the swinging hair had this and has been " +
+                "kept awake since 0.8.8). The pants lost their animation after a few minutes of riding, so their sleep threshold is set to nearly 0. " +
+                "Turn it off if the game runs slower with it. Only pants are changed.");
+            raisedLegCfg = Config.Bind("Clothing", "RaisedLegShapes", 0.25f,
+                "How much of the invisible hip and thigh shapes stays while your legs are raised or swing fast, for example in a heelflip (0 to 1). " +
+                "A thigh that comes up quickly used to push through the front hem of a shirt, which then hung down under the pants. 0.25 = a quarter " +
+                "of their size, then they grow back in about a second; 1 = they never shrink (how 0.12.5 and older worked). If the hem of a shirt sinks " +
+                "into the pants when you crouch, raise it a little; if it still goes through in a heelflip, lower it.");
+            raisedLegAngleCfg = Config.Bind("Clothing", "RaisedLegAngle", 80f,
+                "The angle, in degrees between the thigh and the torso (0 = the leg hangs straight down), from which the hip and thigh shapes start " +
+                "to shrink (they are at their smallest 35 degrees later). Lower = they shrink sooner. See RaisedLegShapes.");
             clothCollide = Config.Bind("Clothing", "HemCollision", true,
                 "The bottom edge of shirts, hoodies and long sleeves (custom clothing included) collides with invisible " +
                 "shapes at the waist, hips, upper thighs and wrists, so it does not sink into the skater, the pants or the wrists. " +
@@ -1257,9 +1526,9 @@ namespace SkaterXLStatsMenu
                 "Comma-separated words. Custom clothing whose name contains one of them is treated as pants.");
             guessCustom = Config.Bind("Clothing", "GuessCustomClothing", true,
                 "For custom clothing with an unfamiliar name, guess whether it is a top or pants from its shape on the skeleton.");
-            wristCollide = Config.Bind("Clothing", "WristCollision", true,
+            wristCollide = Config.Bind("Clothing", "WristCollision", false,
                 "Sleeve cuffs collide with a small invisible shape at each wrist, so they do not sink into the wrist. " +
-                "Turn it off if the cuffs of hoodies and long sleeves look odd. Toggle it from the Animation menu.");
+                "It is off by default (0.12.15). Turn it on if the cuffs of hoodies and long sleeves sink into the wrist. Toggle it from the Animation menu.");
             noPhysicsWords = ParseWords(noPhys.Value);
             extraTopWords = ParseWords(extraTops.Value);
             extraLegWords = ParseWords(extraLegs.Value);
@@ -1303,8 +1572,8 @@ namespace SkaterXLStatsMenu
             sRightStick = string.Equals((popStick.Value ?? "").Trim(), "Right", StringComparison.OrdinalIgnoreCase);
 
             styleEnabled = Config.Bind("Style", "Enabled", true,
-                "Foot position and leg reach tweaks (Steeze / Style menu). With every slider at 1.00x nothing changes. " +
-                "Toggle it from the Steeze / Style menu.");
+                "Foot position and leg reach tweaks (Feet and legs menu). With every slider at 1.00x nothing changes. " +
+                "Toggle it from the Feet and legs menu.");
             sStyleOn = styleEnabled.Value;
             sameSteezeCfg = Config.Bind("Style", "SameSteezeInEveryStance", true,
                 "The leg that pops gets its full steeze (leg stretch in tricks) in goofy and switch riding too, the same as in " +
@@ -1312,8 +1581,14 @@ namespace SkaterXLStatsMenu
             sSameSteeze = sameSteezeCfg.Value;
             camAimCfg = Config.Bind("Camera", "KeepLookingAtSkater", true,
                 "When the camera is moved up or to the side (Camera menu), it turns to keep the skater in the picture. Off: it only slides. Toggle it from the Camera menu.");
-            camLightCfg = Config.Bind("Camera", "Light", false,
+            camLightCfg = Config.Bind("Camera", "Light", true,
                 "A light on the camera that shines the way the camera looks (lights the skater from behind). Toggle it from the Camera menu.");
+            updateCheckCfg = Config.Bind("Updates", "CheckForUpdates", true,
+                "When the game starts, the mod asks GitHub (api.github.com) for the newest released version and tells you in the menu if there is a " +
+                "newer one. It only reads the version number and the release notes. It never downloads or installs anything. Turn it off to stop " +
+                "every update check. Toggle it from the Updates page.");
+            sceneNotesCfg = Config.Bind("Log", "SceneNotes", true,
+                "Write notes about scene changes and freezes to the log (BepInEx/LogOutput.log). They help to find out why the loading screen sometimes stays black.");
             self = this;
 
             BuildStats();
@@ -1327,6 +1602,8 @@ namespace SkaterXLStatsMenu
             LoadSlotNames();
             RefreshSlotFlags();
             StartCameraHook();
+            StartUpdateCheck();
+            DebugStart();
             InstallPopPatch();
             InstallStylePatch();
             InstallSteezePatch();
@@ -1461,9 +1738,9 @@ namespace SkaterXLStatsMenu
 
         private string StyleStatus()
         {
-            if (!stylePatched) return "Style tweaks are not working in this version of the game.";
-            if (sStyleErrors >= 10) return "Style tweaks turned themselves off after some errors. Details are in LogOutput.log.";
-            return "Style tweaks are working." + (steezePatched && sSameSteeze ? " The same steeze is used in both stances." : "");
+            if (!stylePatched) return "Foot and leg tweaks are not working in this version of the game.";
+            if (sStyleErrors >= 10) return "Foot and leg tweaks turned themselves off after some errors. Details are in LogOutput.log.";
+            return "Foot and leg tweaks are working." + (steezePatched && sSameSteeze ? " The same steeze is used in both stances." : "");
         }
 
         // Kept in its own method so that a missing 0Harmony.dll is caught by the try/catch here instead of breaking Awake.
@@ -1887,8 +2164,11 @@ namespace SkaterXLStatsMenu
 
         private void Update()
         {
+            DebugTick();
             try { UpdateSceneHold(); }
             catch (Exception ex) { LogOnce("Switching off by scene", ex); }
+            try { UpdateGraveyard(); }
+            catch (Exception ex) { LogOnce("Destroying kept helper objects", ex); }
 
             if (gc == null)
             {
@@ -2421,8 +2701,7 @@ namespace SkaterXLStatsMenu
         {
             if (todOverlayGO != null)
             {
-                todOverlayGO.SetActive(false);              // Destroy only takes effect at the end of the frame; this hides it from the searches below
-                UnityEngine.Object.Destroy(todOverlayGO);
+                ModDestroy(todOverlayGO);                   // 0.11.3: hides it at once (the searches below skip it); destroyed when the game allows it
             }
             todOverlayGO = null;
             if (todProfileObj is UnityEngine.Object) UnityEngine.Object.Destroy((UnityEngine.Object)todProfileObj);
@@ -2689,11 +2968,11 @@ namespace SkaterXLStatsMenu
             TodClearSpots();
             todOld.Clear();
             foreach (Light pl in todPool)
-                if (pl != null) UnityEngine.Object.Destroy(pl.gameObject);
+                if (pl != null) ModDestroy(pl.gameObject);
             todPool.Clear();
             todFree.Clear();
             TodDestroyOverlay();
-            if (todMoonGO != null) UnityEngine.Object.Destroy(todMoonGO);
+            if (todMoonGO != null) ModDestroy(todMoonGO);
             todMoon = null;
             todMoonGO = null;
             todNightOn = false;
@@ -2707,11 +2986,19 @@ namespace SkaterXLStatsMenu
             if (now >= todCheck)
             {
                 todCheck = now + 1f;
-                try
+                // 0.11.3: not while the edit-skater scene is loaded or a scene is changing (it used to destroy the overlay and the lights right
+                // then). The check is made once the scene has settled: if the same map is there again nothing changed and nothing is dropped.
+                bool sceneBusy = true;
+                try { sceneBusy = ModHeld || OffSceneLoadedNow(); }
+                catch (Exception ex) { LogOnce("Time of day scene hold", ex); }
+                if (!sceneBusy)
                 {
-                    if (TodSceneChanged() && want != Tod.Default) { todRefresh = true; todRefreshAt = 0f; }
+                    try
+                    {
+                        if (TodSceneChanged() && want != Tod.Default) { todRefresh = true; todRefreshAt = 0f; }
+                    }
+                    catch (Exception ex) { LogOnce("Time of day scene check", ex); }
                 }
-                catch (Exception ex) { LogOnce("Time of day scene check", ex); }
             }
             // 0.9.4: in the edit-skater menu and on the loading screen the time of day is not touched (the scene bookkeeping above still runs,
             // so the old map's overlay is dropped when the scene changes and the chosen time is put on the new map when the mod is back)
@@ -3591,15 +3878,16 @@ namespace SkaterXLStatsMenu
             string[] lines =
             {
                 "Gravity=1.54", "Body spin speed=5", "Pump force=1.34", "Auto-pump force=1.14", "Push force=1.09", "Top push speed=1.47",
-                "Pop force=0.95", "High pop force=0.97", "Body lift on pop=1", "Flip speed=1.6", "Scoop speed=1.22",
+                "Pop force=0.95", "High pop force=0.97", "Body lift on pop=1", "Flip speed=1.6", "Board forward flip=0.49", "Scoop speed=1.22",
                 "Shuv-it speed=1.18", "Double shuv-it speed=1.08", "Grind friction (dynamic)=1.36", "Grind friction (static)=1",
                 "Grind speed damping=1.86", "Sideways pop strength=0", "Stick threshold=2", "Front truck tightness=0.92",
                 "Back truck tightness=0.92", "Front truck damping=1", "Back truck damping=1", "Nose foot position=1", "Tail foot position=1",
                 "Trick leg reach=1.4", "Foot clearance=1", "Foot offset=1", "Foot offset on pop=1", "Leg steeze blend speed=1.74",
-                "Knee rotation speed=1", "Leg steeze tweak speed=1.77", "Animation tweak speed=1.77", "Night brightness=1.4",
-                "Night light strength=3", "Building lights=4", "Night light limit=0.93", "Backdrop brightness=1", "Body lean in turns=0.96",
+                "Knee rotation speed=1", "Leg steeze tweak speed=1.77", "Animation tweak speed=1.77", "Night brightness=1.65",
+                "Night light strength=1.4", "Building lights=1", "Night light limit=0.93", "Backdrop brightness=1", "Camera up / down=1",
+                "Camera left / right=1", "Camera zoom=0.97", "Camera light brightness=1", "Body lean in turns=0.96",
                 "Cloth wind=3", "Cloth flutter=3", "Cloth speed effect=3", "Cloth front protection=1.15", "Cloth sleeve clearance=1",
-                "Collision shape size=1", "Hem push-out=1", "Hair motion=0.6", "Dreadlock swing=2", "Cloth looseness=1.72",
+                "Collision shape size=1", "Hem push-out=1", "Hair motion=0.6", "Dreadlock swing=2", "Cloth looseness=1",
                 "Pants motion=0.06", "Cloth stiffness=0", "Cloth damping=0", "Cloth reaction to movement=0"
             };
             var d = new Dictionary<string, float>();
@@ -3946,6 +4234,7 @@ namespace SkaterXLStatsMenu
             public int DiagLogged;                      // dreads: how many state lines have been logged
             public float DiagTime;
             public bool Light;                          // a shirt or long sleeve (about 1000 particles), as opposed to a hoodie (3300)
+            public bool SleeveTop;                      // 0.12.5: a sweater or long sleeve (by name, or by sleeves that reach the wrists): it moves less
             public float DriveRetry;                    // hair: when to look for the head bone again if it has gone
             public bool DriveLogged;                    // the "no head bone" message has been logged once
             public float NextWatch;                     // when the safety check next looks at this garment
@@ -3958,6 +4247,13 @@ namespace SkaterXLStatsMenu
             public float[] NbDist;                      // spike guard: the distance to each of those neighbours, in metres
             public float[] Heat;                        // tops: per particle, how often it stuck out of its surroundings (see LearnSpikes)
             public int HeatLogs;
+            public float PantsT0;                       // 0.12.11: pants: when the first look was taken (unscaled time), 0 = not yet
+            public float NextPantsNote;                 // 0.12.11: pants: the next log note not before this time (unscaled)
+            public int PantsNotes;                      // 0.12.11: pants: notes so far
+            public bool SleepLogged;                    // 0.12.11: pants: the sleep threshold was logged
+            public bool LegsGapOk;                      // 0.12.12: chino pants: the last measure had a clear gap between the legs (the only measure that is reliable)
+            public int LegsRetries;                     // 0.12.12: chino pants: how often they were measured again while riding
+            public float NextLegsTry;                   // 0.12.12: chino pants: the next try not before this time (unscaled), 0 = not set yet
             public bool Pony;                           // hair: a braided ponytail: only the tail moves, as one piece (see ComputeClothWeights)
             public bool Swing { get { return Dreads || Pony; } }        // dreadlocks and ponytails swing as a whole
             public float[] ShardUntil;                  // swinging hair: per particle, held at the model's position until this time (see WatchSwing)
@@ -4148,6 +4444,48 @@ namespace SkaterXLStatsMenu
             }
         }
 
+        // 0.12.4: the humanoid Animator of the skater that wears this piece. The nearest Animator above the piece is not always the skeleton's: after the
+        // game rebuilt the skater (the log showed it once, with nothing paused) the nearest one was not a humanoid one, and the wrist hold, the stance of
+        // the pants and the torso bone were all skipped (the sleeve ends flapped, the pants could not be measured). This looks at every Animator above the
+        // piece, then at the humanoid ones under the root whose skeleton the piece is skinned to, and says so in the log once for each piece.
+        private Animator HumanAnimatorOf(SkinnedMeshRenderer r)
+        {
+            if (r == null) return null;
+            try
+            {
+                Animator near = r.GetComponentInParent<Animator>();
+                if (near != null && near.isHuman && near.GetBoneTransform(HumanBodyBones.Hips) != null) return near;
+                Animator found = null;
+                Animator[] up = r.GetComponentsInParent<Animator>(true);
+                for (int i = 0; i < up.Length && found == null; i++)
+                    if (up[i] != null && up[i].isHuman && up[i].GetBoneTransform(HumanBodyBones.Hips) != null) found = up[i];
+                if (found == null)
+                {
+                    Transform[] bones = r.bones;
+                    Animator[] all = r.transform.root.GetComponentsInChildren<Animator>(true);
+                    for (int i = 0; i < all.Length && found == null; i++)
+                    {
+                        Animator x = all[i];
+                        if (x == null || !x.isHuman || x.GetBoneTransform(HumanBodyBones.Hips) == null) continue;
+                        if (bones == null) continue;
+                        for (int k = 0; k < bones.Length; k++)
+                            if (bones[k] != null && bones[k].IsChildOf(x.transform)) { found = x; break; }
+                    }
+                }
+                if (animNoted.Add(r.GetInstanceID()))
+                    Logger.LogInfo("Skeleton: '" + r.gameObject.name + "': the Animator right above it is " +
+                                   (near == null ? "missing" : "'" + near.gameObject.name + "' and not a humanoid one") + "; " +
+                                   (found != null ? "using the humanoid Animator '" + found.gameObject.name + "' of its skeleton instead."
+                                                  : "no humanoid Animator was found for it, so the wrist hold, the stance of pants and the torso bone fall back to bone names."));
+                return found;
+            }
+            catch (Exception ex)
+            {
+                LogOnce("Finding the skater's Animator", ex);
+                return null;
+            }
+        }
+
         // the humanoid Animator of the skater that wears this piece: the nearest one above it, or any in the whole skater
         private static Animator FindHumanAnimator(SkinnedMeshRenderer from)
         {
@@ -4256,6 +4594,9 @@ namespace SkaterXLStatsMenu
             proxyGen++;
             proxyFailed = false;
             proxyWarned = 0;
+            legFlexInit = false;                        // 0.12.6
+            legShapeInit = false;
+            legShapeScale = 1f;
             UpdateBodyProxies();
             Logger.LogInfo("Collision shapes: " + hemShapes + " for shirts (waist, hips, upper thighs, wrists) and " + (proxies.Count - hemShapes) +
                            " for dreadlocks (upper back, neck), built on physics layer " + layer +
@@ -4263,6 +4604,80 @@ namespace SkaterXLStatsMenu
         }
 
         // Moves every capsule to lie along its bone pair. Runs in LateUpdate, after the animation has posed the skeleton.
+        // 0.12.6: the size of the hip and thigh shapes, 1 normally. While the legs are raised (a thigh well above the torso's down direction) or swing fast
+        // it drops to Clothing/RaisedLegShapes at once and grows back over about a second. A thigh that comes up fast passes through the front hem of a top,
+        // and the shape then pushes the hem out on the other side: it came out under the pants and hung down behind the seat (heelflips).
+        private float LegShapeScale()
+        {
+            float keep = raisedLegCfg != null ? Mathf.Clamp01(raisedLegCfg.Value) : 1f;
+            if (keep > 0.999f || proxyNeck == null || proxyHips == null)
+            {
+                legShapeScale = 1f;
+                legShapeInit = false;
+                return 1f;
+            }
+            Vector3 up = proxyNeck.position - proxyHips.position;
+            if (up.sqrMagnitude < 0.0001f) return legShapeScale;
+            up.Normalize();
+            float flex = 0f;
+            bool anyThigh = false;
+            for (int i = 0; i < proxies.Count; i++)
+            {
+                BodyProxy tp = proxies[i];
+                if (tp.Kind != ProxyKind.Thigh || tp.A == null || tp.B == null) continue;
+                Vector3 td = tp.B.position - tp.A.position;
+                if (td.sqrMagnitude < 0.0004f) continue;
+                anyThigh = true;
+                float fl = Vector3.Angle(td, -up);
+                if (fl > flex) flex = fl;
+            }
+            if (!anyThigh) return legShapeScale;
+
+            float dt = Time.deltaTime;
+            float now = Time.unscaledTime;
+            float startAngle = Mathf.Clamp(raisedLegAngleCfg != null ? raisedLegAngleCfg.Value : 80f, 30f, 150f);
+            float raw = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((flex - startAngle) / 35f));      // 0 = legs down, 1 = legs raised
+            if (legFlexInit && dt > 0.0005f && dt < 0.1f)
+            {
+                float swing = Mathf.Abs(flex - legFlexPrev) / dt;                           // degrees per second
+                if (swing > 300f)
+                {
+                    legSwingHoldUntil = now + 0.5f;
+                    legSwingSeen = swing;
+                }
+            }
+            legFlexPrev = flex;
+            legFlexInit = true;
+            if (now < legSwingHoldUntil) raw = 1f;
+
+            float target = 1f - (1f - keep) * raw;
+            if (!legShapeInit)
+            {
+                legShapeInit = true;
+                legShapeScale = target;
+            }
+            else
+            {
+                float rate = target < legShapeScale ? 25f : 3f;                             // smaller at once, back to full size over about a second
+                legShapeScale = Mathf.Lerp(legShapeScale, target, 1f - Mathf.Exp(-rate * Mathf.Max(0f, dt)));
+            }
+
+            if (legShapeScale < 0.6f && !legShapeShrunk)
+            {
+                legShapeShrunk = true;
+                if (legShapeLogs < 12 && now >= legShapeNextLog)
+                {
+                    legShapeLogs++;
+                    legShapeNextLog = now + 2f;
+                    Logger.LogInfo(string.Format(CultureInfo.InvariantCulture,
+                        "Body shapes: the legs are raised or swing fast (a thigh {0:0} degrees from the torso, the angle changes {1:0} degrees per second): the hip and thigh shapes shrink to {2:0}% for now, so a thigh does not push through the hem of a top (Clothing/RaisedLegShapes).",
+                        flex, legSwingSeen, 100f * legShapeScale));
+                }
+            }
+            else if (legShapeScale > 0.9f) legShapeShrunk = false;
+            return legShapeScale;
+        }
+
         private void UpdateBodyProxies()
         {
             if (proxyRoot == null) return;
@@ -4282,6 +4697,7 @@ namespace SkaterXLStatsMenu
             // joints on screen, which turns "front" into "back". The sign of the hips' transform tells.
             if (proxyHips != null && proxyHips.localToWorldMatrix.determinant < 0f) front = -front;
             torsoFront = front;
+            float legScale = LegShapeScale();                       // 0.12.6: smaller while the legs are raised or swing fast
 
             foreach (BodyProxy p in proxies)
             {
@@ -4303,6 +4719,8 @@ namespace SkaterXLStatsMenu
                 if (len < 0.01f) continue;
 
                 float r = ProxyRadius(p.Kind, torsoLen, wholeLen) * collideSize * FemaleScale(p.Kind);
+                if (p.Kind == ProxyKind.Thigh || p.Kind == ProxyKind.Crotch) r *= legScale;               // 0.12.6
+                else if (p.Kind == ProxyKind.Pelvis) r *= 0.5f + 0.5f * legScale;
                 // the rounded ends overlap the next shape a little; the bar across the hips reaches its full width
                 float h = Mathf.Max(2f * r, len + ((p.Kind == ProxyKind.Pelvis || p.Kind == ProxyKind.Crotch) ? 2f * r : r));
                 float forward = p.Kind == ProxyKind.Belly ? 0.01f * torsoLen
@@ -4376,7 +4794,7 @@ namespace SkaterXLStatsMenu
                 if (e.Sim != null) ApplyBodyColliders(e, false);
                 e.CollGen = 0;
             }
-            if (proxyRoot != null) Destroy(proxyRoot);
+            if (proxyRoot != null) ModDestroy(proxyRoot);          // 0.11.3: hidden now, destroyed when the game runs and no scene is changing
             proxyRoot = null;
             proxies.Clear();
             proxyGen++;
@@ -4437,6 +4855,32 @@ namespace SkaterXLStatsMenu
                 clothDirty = true;
             }
             CheckFemale();
+        }
+
+        // ---------------------------------------------------------------- 0.12.3: no clothing physics for some skaters
+        private void SkaterBodyChanged(string name)
+        {
+            skaterBodyName = name;
+            string low = name.ToLowerInvariant();
+            skaterPro = !(low.StartsWith("male_", StringComparison.Ordinal) || low.StartsWith("female_", StringComparison.Ordinal));
+            skaterBrandon = low.Contains("brandon") || low.Contains("westgate");
+            Logger.LogInfo("The skater's body piece is '" + name + "': " + (skaterPro ? "a pro skater" : "a custom skater") +
+                           (skaterBrandon ? " (Brandon Westgate: his clothes keep moving)" : "") +
+                           (ClothingOffForSkater() ? ": shirts and pants get no clothing physics (" + ClothingOffWhy() + ")." : "."));
+            MarkClothDirty();
+        }
+
+        // Pro skaters (not Brandon Westgate) and the female skater: their shirts and pants sit very close together, and with moving cloth the pants
+        // showed through the shirt. femaleSkater is the cloth scan's own result for the skater's body piece (female_...).
+        private bool ClothingOffForSkater()
+        {
+            if (skaterBrandon) return false;
+            return skaterPro || femaleSkater;
+        }
+
+        private string ClothingOffWhy()
+        {
+            return femaleSkater ? "the female skater" : "a pro skater";
         }
 
         private string BodyCollisionStatus()
@@ -4521,8 +4965,8 @@ namespace SkaterXLStatsMenu
         // reaches past the knee, not up to the chest. Anything else (the body, shoes, hats, gloves, bags) is left alone.
         private int GuessKindFromShape(SkinnedMeshRenderer r)
         {
-            Animator anim = r.GetComponentInParent<Animator>();
-            if (anim == null || !anim.isHuman) return 0;
+            Animator anim = HumanAnimatorOf(r);
+            if (anim == null) return 0;
             Transform hips = anim.GetBoneTransform(HumanBodyBones.Hips);
             Transform neck = anim.GetBoneTransform(HumanBodyBones.Neck);
             Transform knee = anim.GetBoneTransform(HumanBodyBones.LeftLowerLeg);
@@ -4548,7 +4992,7 @@ namespace SkaterXLStatsMenu
         private bool KindWanted(ClothEntry e)
         {
             if (e.Hair) return HairOn && (!e.Dreads || DreadsOn) && (femaleHairPhysics.Value || !e.FemaleHair);
-            return ClothOn;
+            return ClothOn && !ClothingOffForSkater();          // 0.12.3: shirts and pants of pro skaters and the female skater
         }
 
         // 0.9.2: the skater's body piece is called female_... (the game's own bodies are male_... and female_...); only an enabled
@@ -4688,6 +5132,12 @@ namespace SkaterXLStatsMenu
             }
             sceneOff = found.Length > 0;
             if (sceneOff) sceneHoldUntil = Mathf.Max(sceneHoldUntil, now + 3f);
+            if (sceneOff != sceneOffBefore)
+            {
+                sceneOffBefore = sceneOff;
+                try { ModHideForScene(sceneOff); }
+                catch (Exception ex) { LogOnce("Hiding helper objects", ex); }
+            }
             // the black loading screen after a scene change: time stands still until the map is ready
             if (Time.timeScale < 0.01f && now - sceneChangedAt < 60f) sceneHoldUntil = Mathf.Max(sceneHoldUntil, now + 1f);
             bool held = ModHeld;
@@ -4697,13 +5147,169 @@ namespace SkaterXLStatsMenu
                 if (had > 0 || clothPending.Count > 0 || proxyRoot != null) RemoveCloth();
                 suspended = true;
                 Logger.LogInfo("The mod is switched off for a moment (" + (found.Length > 0 ? "the scene '" + found + "' is loaded: the edit-skater menu or a loading screen" : "a scene is changing, now '" + active + "'") +
-                               "): hair, clothing and body shapes are taken off and nothing is made until the game is back (" + had + " pieces taken off).");
+                               "): hair, clothing and body shapes are taken off and nothing is made until the game is back (" + had + " pieces taken off)." +
+                               (found.Length > 0 && had > 0 ? " Late: they were still on the skater when this scene loaded." : ""));
             }
             else if (!held && sceneHeldBefore)
             {
                 Logger.LogInfo("The scene has settled ('" + active + "', " + count + " scene(s) loaded): the mod may work again.");
             }
             sceneHeldBefore = held;
+        }
+
+        // ---------------------------------------------------------------- 0.11.3: objects of ours must not be destroyed behind the game's back
+        // The game switches off the objects of the map when the edit-skater scene opens and switches them on again when it closes. An object of
+        // ours that is a root of the map scene (the body shapes, the time of day overlay, the moon, the night lights, the camera light) and is
+        // destroyed in between most likely makes that second step fail, and the game then waits for ever with time scale 0 (the black screen).
+        // So while the game is paused, a scene is changing or the edit-skater scene is loaded, such an object is only hidden (SetActive false) and
+        // is destroyed later, when the game runs again.
+
+        // one of the scenes of SwitchOffScenes is loaded right now (looks at the scene list itself, not at the check that runs every 0.2 s)
+        private bool OffSceneLoadedNow()
+        {
+            string list = offScenes != null ? offScenes.Value : "";
+            if (string.IsNullOrEmpty(list)) return false;
+            string[] words = list.Split(new char[] { ',' });
+            int count = UnityEngine.SceneManagement.SceneManager.sceneCount;
+            for (int i = 0; i < count; i++)
+            {
+                UnityEngine.SceneManagement.Scene s = UnityEngine.SceneManagement.SceneManager.GetSceneAt(i);
+                if (!s.IsValid()) continue;
+                string nm = s.name;
+                for (int k = 0; k < words.Length; k++)
+                {
+                    string w = words[k].Trim();
+                    if (w.Length > 0 && string.Equals(nm, w, StringComparison.OrdinalIgnoreCase)) return true;
+                }
+            }
+            return false;
+        }
+
+        private bool KeepObjectsNow()
+        {
+            try { return ModHeld || Time.timeScale < 0.01f || OffSceneLoadedNow(); }
+            catch (Exception ex)
+            {
+                LogOnce("Keeping helper objects", ex);
+                return true;
+            }
+        }
+
+        // hides an object of ours at once and destroys it now, or later if the game is paused, a scene is changing or the edit-skater scene is loaded
+        private void ModDestroy(GameObject go)
+        {
+            if (go == null) return;
+            go.SetActive(false);
+            if (KeepObjectsNow())
+            {
+                if (!graveyard.Contains(go))
+                {
+                    graveyard.Add(go);
+                    if (graveyardLogs < 30)
+                    {
+                        graveyardLogs++;
+                        Logger.LogInfo("Kept '" + go.name + "' hidden instead of destroying it: the game is paused or a scene is changing. It is destroyed when the game runs again.");
+                    }
+                }
+                return;
+            }
+            UnityEngine.Object.Destroy(go);
+        }
+
+        private void UpdateGraveyard()
+        {
+            if (graveyard.Count == 0) return;
+            float now = Time.unscaledTime;
+            if (now < graveyardNext) return;
+            graveyardNext = now + 0.25f;
+            if (KeepObjectsNow()) return;
+            int n = 0;
+            for (int i = 0; i < graveyard.Count; i++)
+            {
+                GameObject g = graveyard[i];
+                if (g != null)
+                {
+                    UnityEngine.Object.Destroy(g);
+                    n++;
+                }
+            }
+            graveyard.Clear();
+            Logger.LogInfo("The game runs again: " + n + " hidden helper object(s) of the mod are destroyed now.");
+        }
+
+        private void ModHideOne(GameObject go)
+        {
+            if (go == null || !go.activeSelf) return;
+            go.SetActive(false);
+            modHidden.Add(go);
+        }
+
+        // for the log: every loaded scene with its root objects, how many of them are switched off, and which are ours (the game's own
+        // exit code works on the roots of the map scene)
+        private string SceneRootsInfo()
+        {
+            StringBuilder sb = new StringBuilder();
+            int n = UnityEngine.SceneManagement.SceneManager.sceneCount;
+            for (int i = 0; i < n; i++)
+            {
+                UnityEngine.SceneManagement.Scene sc = UnityEngine.SceneManagement.SceneManager.GetSceneAt(i);
+                if (!sc.IsValid() || !sc.isLoaded) continue;
+                GameObject[] roots = sc.GetRootGameObjects();
+                int off = 0;
+                int ours = 0;
+                string names = "";
+                for (int k = 0; k < roots.Length; k++)
+                {
+                    GameObject r = roots[k];
+                    if (r == null) continue;
+                    if (!r.activeSelf) off++;
+                    if (r.name.StartsWith("StatsMenu", StringComparison.Ordinal))
+                    {
+                        ours++;
+                        names += " '" + r.name + (r.activeSelf ? "'" : "' (hidden)");
+                    }
+                }
+                sb.Append(" scene '").Append(sc.name).Append("': ").Append(roots.Length).Append(" roots, ").Append(off).Append(" switched off, ")
+                  .Append(ours == 0 ? "none of ours" : ours + " of ours:" + names).Append(";");
+            }
+            return sb.ToString();
+        }
+
+        // the edit-skater (or loading) scene was just loaded (hide) or is gone (show): the time of day overlay, the moon and the night lights are
+        // switched off meanwhile, so that scene looks like the game made it, and are switched on again afterwards. Nothing is destroyed.
+        private void ModHideForScene(bool hide)
+        {
+            if (hide)
+            {
+                string before = SceneRootsInfo();
+                modHidden.Clear();
+                ModHideOne(todOverlayGO);
+                ModHideOne(todMoonGO);
+                foreach (Light pl in todPool)
+                    if (pl != null) ModHideOne(pl.gameObject);
+                Logger.LogInfo("Edit-skater or loading scene loaded. Roots before: " + before + " " + modHidden.Count + " helper object(s) of the time of day are hidden meanwhile (not destroyed).");
+            }
+            else
+            {
+                int n = 0;
+                for (int i = 0; i < modHidden.Count; i++)
+                {
+                    GameObject g = modHidden[i];
+                    if (g != null && !graveyard.Contains(g))
+                    {
+                        g.SetActive(true);
+                        n++;
+                    }
+                }
+                modHidden.Clear();
+                // the old way: after the trip the chosen time of day is put on the map again (the scene check used to do this)
+                if ((vanilla ? Tod.Default : tod) != Tod.Default)
+                {
+                    todRefresh = true;
+                    todRefreshAt = Time.unscaledTime + 1.5f;
+                }
+                Logger.LogInfo("The edit-skater or loading scene is gone: " + n + " helper object(s) of the time of day are shown again. Roots now:" + SceneRootsInfo());
+            }
         }
 
         private void RemoveCloth()
@@ -4731,7 +5337,9 @@ namespace SkaterXLStatsMenu
                 else if (Time.timeScale < 0.01f)
                 {
                     if (pausedSince < 0f) pausedSince = Time.unscaledTime;
-                    pausedLong = Time.unscaledTime - pausedSince >= 2f;
+                    // 0.11.2: 0.2 s (was 2 s). The pause menu -> edit skater -> scene loaded can take less than 2 s, and the cloth must be gone
+                    // BEFORE that scene loads (a freeze came every time it was still on the skater).
+                    pausedLong = Time.unscaledTime - pausedSince >= 0.2f;
                 }
                 else pausedSince = -1f;
                 if (pausedLong || ModHeld)
@@ -4741,13 +5349,14 @@ namespace SkaterXLStatsMenu
                         suspended = true;
                         int had = clothed.Count;
                         RemoveCloth();
-                        Logger.LogInfo("The game is paused (the edit-skater menu?): hair, clothing and body shapes are switched off until it runs again (" + had + " pieces taken off).");
+                        Logger.LogInfo("The game is paused (the pause menu or the edit-skater menu): hair, clothing and body shapes are taken off now, before anything loads, and put back when the game runs again (" + had + " pieces taken off).");
                     }
                     return;
                 }
                 if (suspended)
                 {
                     suspended = false;
+                    wideTries.Clear();
                     clothScanTimer = 1.5f;
                     Logger.LogInfo("The game runs again: hair and clothing physics are put back.");
                 }
@@ -4799,6 +5408,20 @@ namespace SkaterXLStatsMenu
                             ? "The skater's body is female: " + (femaleHairPhysics.Value ? "hair physics is on for female hair (Hair/FemaleHairPhysics)." : "her hair gets no physics (Hair/FemaleHairPhysics is off), so it looks as the game draws it.")
                             : "The skater's body is not female (or not found).");
                     }
+                    // 0.12.3: which body the skater has: a pro skater's body piece is called like tomasta_Tom Asta, a custom skater's male_... or female_...
+                    // (the biggest skinned piece on the skater's skeleton with most of the bones; hair, shirts and pants have far fewer of them)
+                    string bodyNow = "";
+                    for (int bi = 0; bi < meshes.Length && bodyNow.Length == 0; bi++)
+                    {
+                        SkinnedMeshRenderer br = meshes[bi];
+                        if (br == null || !br.enabled || !br.gameObject.activeInHierarchy || br.sharedMesh == null) continue;
+                        if (br.sharedMesh.vertexCount < 12000) continue;
+                        Transform[] bb = br.bones;
+                        if (bb == null || bb.Length < 50) continue;
+                        if (rigKnown && !HasSkaterBone(br)) continue;
+                        bodyNow = br.gameObject.name;
+                    }
+                    if (bodyNow.Length > 0 && bodyNow != skaterBodyName) SkaterBodyChanged(bodyNow);
                     foreach (SkinnedMeshRenderer r in meshes)
                     {
                         if (clothed.ContainsKey(r) || clothPending.Contains(r)) continue;
@@ -4832,6 +5455,13 @@ namespace SkaterXLStatsMenu
                         }
                         if (kind <= 0) continue;
                         if (kind == 3 ? !HairOn : !ClothOn) continue;
+                        // 0.12.3: pro skaters (not Brandon) and the female skater: shirts and pants are left as the game draws them
+                        if (kind != 3 && ClothingOffForSkater())
+                        {
+                            if (leftOut.Add(r))
+                                Logger.LogInfo("Cloth: left out '" + meshName + "': clothing physics is off for this skater (" + ClothingOffWhy() + ").");
+                            continue;
+                        }
                         if (!KeepForCloth(r, rigKnown)) continue;
                         // 0.9.2: female hair gets no cloth unless Hair/FemaleHairPhysics is on
                         if (kind == 3 && !femaleHairPhysics.Value && (femaleSkater || IsFemaleHairPiece(meshName, parentName)))
@@ -4904,6 +5534,8 @@ namespace SkaterXLStatsMenu
                     WatchCloth(e);
                     CheckSpikes(e);
                     WatchSwing(e);
+                    NotePants(e);                               // 0.12.11: log notes only
+                    RemeasureLegs(e);                           // 0.12.12
                     watchBudget--;
                     if (watchBudget <= 0) break;
                 }
@@ -4957,6 +5589,8 @@ namespace SkaterXLStatsMenu
             float speed = clothVel.magnitude;
             float speed01 = Mathf.Clamp01(speed / 8f);
             if (speed > 0.5f) clothTravel = clothVel / speed;
+            UpdateSwitchState();                             // 0.12.10: the switch flag eases the calm-down in and out
+            if (speed > 3f) StanceDiag();                    // 0.12.9: log notes only
             Vector3 flatTravel = new Vector3(clothTravel.x, 0f, clothTravel.z);
             if (flatTravel.sqrMagnitude > 0.01f) clothTravelFlat = flatTravel.normalized;
 
@@ -5045,10 +5679,15 @@ namespace SkaterXLStatsMenu
             // measured in), not from the skater's hips: the hips' front flipped with the stance, so in one stance the push
             // went into the back of the body instead of away from it and the shirt did not move at all. The three noise
             // values are worked out once; every shirt turns them into a world push with its own back direction.
-            float tBack = 0.25f + 0.75f * Mathf.Clamp01((Mathf.PerlinNoise(clothPhase * 0.8f + 21.7f, 17.3f) - 0.25f) * 2f);
-            float tUp = Mathf.Clamp((Mathf.PerlinNoise(clothPhase * 1.5f + 9.4f, 41.7f) - 0.5f) * 3f, -1f, 1f);
-            float tAcross = Mathf.Clamp((Mathf.PerlinNoise(clothPhase * 1.1f + 27.8f, 63.9f) - 0.5f) * 3f, -1f, 1f);
-            float tWander = 0.9f * Mathf.Min(1.5f, clothFlutter);
+            // 0.12.7: Clothing/BackRipple: the three noises run slower (down to 0.55 of the speed) and the up / across part is cut (down to 0.3), so the back
+            // swells and sways instead of rolling
+            float rip = RippleK();
+            float wPh = clothPhase * Mathf.Lerp(0.55f, 1f, rip);
+            float tBack = 0.25f + 0.75f * Mathf.Clamp01((Mathf.PerlinNoise(wPh * 0.8f + 21.7f, 17.3f) - 0.25f) * 2f);
+            tBack *= 1f - 0.8f * SwitchAmount();            // 0.12.10: riding switch: the push on the back is cut (Clothing/SwitchStanceCalm)
+            float tUp = Mathf.Clamp((Mathf.PerlinNoise(wPh * 1.5f + 9.4f, 41.7f) - 0.5f) * 3f, -1f, 1f);
+            float tAcross = Mathf.Clamp((Mathf.PerlinNoise(wPh * 1.1f + 27.8f, 63.9f) - 0.5f) * 3f, -1f, 1f);
+            float tWander = 0.9f * Mathf.Min(1.5f, clothFlutter) * Mathf.Lerp(0.3f, 1f, rip);
             float tScale = 1.6f * clothWind * speed01;
 
             foreach (ClothEntry e in clothed.Values)
@@ -5152,8 +5791,38 @@ namespace SkaterXLStatsMenu
                         push += (bk * tBack + Vector3.up * (tWander * tUp) + across * (tWander * tAcross)) * tScale;
                     }
                 }
+                // 0.12.4: the push DOWN is cut (Clothing/DownwardPushScale) and the whole push is held to 6 m/s^2 (it could reach about 10: as much as gravity,
+                // in a random direction): a guess at the heelflip "piece of the shirt falls down"
+                if (!e.Legs && push.y < -3f && e.DiagLogged < 6 && Time.time - e.DiagTime > 5f)
+                {
+                    e.DiagLogged++;
+                    e.DiagTime = Time.time;
+                    Logger.LogInfo(string.Format(CultureInfo.InvariantCulture,
+                        "Cloth: {0}: the breeze pushes it down at {1:0.0} m/s^2 (the skater goes {2:0.0} m/s, {3:0.0} m/s of it up); the downward part is cut to {4:0}% (Clothing/DownwardPushScale).",
+                        e.Name, -push.y, speed, clothVel.y, 100f * Mathf.Clamp01(downPushCfg.Value)));
+                }
+                if (push.y < 0f) push.y *= Mathf.Clamp01(downPushCfg.Value);
+                // 0.12.7: a light top (tee, shirt, long sleeve) holds the whole push to 3.5 .. 6 m/s^2 (Clothing/BackRipple) and its random jitter to 2 m/s^2
+                // times 0.25 .. 1: at Wind 3, Flutter 3 and a fast ride the push was always at the 6 m/s^2 cap and the jitter 4.8 m/s^2
+                float pushCap = (e.Light && !e.Legs) ? Mathf.Lerp(3.5f, 6f, rip) : 6f;
+                if (push.sqrMagnitude > pushCap * pushCap) push = push.normalized * pushCap;
+                // 0.12.5: sweaters and long sleeves: half the breeze and a quarter of the random flutter (the flutter makes the sleeves shake)
+                Vector3 pushRnd = random;
+                if (e.Light && !e.Legs)
+                {
+                    float jl = Mathf.Min(jitter, 2f) * Mathf.Lerp(0.25f, 1f, rip);
+                    pushRnd = new Vector3(jl, jl * 0.5f, jl);
+                }
+                if (e.SleeveTop && !e.Legs)
+                {
+                    float sleeveK = SleeveCalm();
+                    push *= sleeveK;
+                    pushRnd *= sleeveK * sleeveK;
+                    // 0.12.13: a gentle weight, so that the loose hem hangs to the bottom of its leash (cloth gravity is off); Clothing/SleeveTopHemWeight
+                    if (sleeveHemWeightCfg != null && sleeveHemWeightCfg.Value > 0f) push.y -= Mathf.Min(sleeveHemWeightCfg.Value, 6f);
+                }
                 e.Sim.externalAcceleration = push;
-                e.Sim.randomAcceleration = random;
+                e.Sim.randomAcceleration = pushRnd;
             }
         }
 
@@ -5167,13 +5836,327 @@ namespace SkaterXLStatsMenu
             "pullover", "cardigan", "bomber", "windbreaker", "anorak"
         };
 
+        // 0.12.5: sweaters and long sleeves. The game's own gear is called msweater_... and mshirtlong_...; custom gear mostly follows that, and the words
+        // catch the rest. Hoodies, jackets and coats are not in it (they keep their movement).
+        private static readonly string[] SleeveTopWords =
+        {
+            "sweater", "sweatshirt", "crewneck", "crew neck", "pullover", "cardigan", "jumper", "knit", "longsleeve", "long sleeve", "long_sleeve", "shirtlong"
+        };
+
+        private static readonly string[] OuterTopWords =
+        {
+            "hoodie", "hoody", "hooded", "jacket", "coat", "parka", "puffer", "bomber", "windbreaker", "anorak", "fleece", "vest"
+        };
+
+        private static bool IsOuterByName(ClothEntry e)
+        {
+            string nm = e.Name != null ? e.Name.ToLowerInvariant() : "";
+            for (int i = 0; i < OuterTopWords.Length; i++)
+                if (nm.Contains(OuterTopWords[i])) return true;
+            return false;
+        }
+
+        private static bool IsSleeveTopByName(ClothEntry e)
+        {
+            if (e.Legs || e.Hair || e.Name == null || IsOuterByName(e)) return false;
+            string nm = e.Name.ToLowerInvariant();
+            for (int i = 0; i < SleeveTopWords.Length; i++)
+                if (nm.Contains(SleeveTopWords[i])) return true;
+            return false;
+        }
+
+        // 0.12.9: what the mod sees in each stance, in the log (twice at most per combination, 8 s apart). Changes nothing.
+        private void StanceDiag()
+        {
+            try
+            {
+                if (gc == null || gc.playerData == null || Time.unscaledTime < stanceDiagNext) return;
+                // read by name, so that this note can never stop the plugin from compiling if a name differs
+                object po = gc.playerData;
+                int control = -1, stance = -1;
+                bool sw = false;
+                System.Reflection.BindingFlags bf = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public;
+                Type pt = po.GetType();
+                System.Reflection.PropertyInfo pst = pt.GetProperty("stance", bf);
+                System.Reflection.PropertyInfo pct = pt.GetProperty("controlType", bf);
+                System.Reflection.PropertyInfo psw = pt.GetProperty("IsSwitch", bf);
+                System.Reflection.FieldInfo fsw = pt.GetField("IsSwitch", bf);
+                if (pst != null) stance = Convert.ToInt32(pst.GetValue(po, null));
+                if (pct != null) control = Convert.ToInt32(pct.GetValue(po, null));
+                if (psw != null) sw = Convert.ToBoolean(psw.GetValue(po, null));
+                else if (fsw != null) sw = Convert.ToBoolean(fsw.GetValue(po));
+                ClothEntry top = null;
+                foreach (ClothEntry e in clothed.Values)
+                    if (!e.Hair && !e.Legs && e.Rend != null) { top = e; break; }
+                float detHips = proxyHips != null ? proxyHips.localToWorldMatrix.determinant : 0f;
+                float detTop = 0f;
+                float angBack = -1f;
+                Vector3 pd = Vector3.zero;
+                Vector3 scl = Vector3.one;
+                if (top != null)
+                {
+                    if (top.DriveBone != null) detTop = (top.DriveBone.localToWorldMatrix * top.DriveBind).determinant;
+                    scl = top.Rend.transform.lossyScale;
+                    Vector3 bk;
+                    if (HairBack(top, out bk))
+                    {
+                        bk.y = 0f;
+                        if (bk.sqrMagnitude > 0.01f) angBack = Vector3.Angle(bk, clothTravelFlat);
+                    }
+                    pd = top.PaintDir;
+                }
+                string key = stance + "/" + sw + "/" + (detHips < 0f ? "mirrored" : "plain") + "/" + (detTop < 0f ? "mirrored" : "plain");
+                int cnt;
+                stanceDiagCount.TryGetValue(key, out cnt);
+                if (cnt >= 2 || stanceDiagCount.Count > 12) return;
+                stanceDiagCount[key] = cnt + 1;
+                stanceDiagNext = Time.unscaledTime + 8f;
+                Logger.LogInfo(string.Format(CultureInfo.InvariantCulture,
+                    "Stance: {0} (stance {1}), switch {2}, control type {3}, riding at {4:0.0} m/s. Hips transform {5}, the shirt's torso bone {6} (signs {7:0.0} / {8:0.0}), the shirt's scale ({9:0.00}, {10:0.00}, {11:0.00}); " +
+                    "its back points {12:0} degrees off the direction of travel (about 90 expected); the travel direction in its own space is x {13:0.00}, z {14:0.00}.",
+                    stance > 0 ? "goofy" : (stance == 0 ? "regular" : "unknown"), stance, sw, control, clothVel.magnitude,
+                    detHips < 0f ? "mirrored" : "plain", detTop < 0f ? "mirrored" : "plain", detHips, detTop, scl.x, scl.y, scl.z,
+                    angBack, pd.x, pd.z));
+            }
+            catch (Exception ex)
+            {
+                LogOnce("Stance notes", ex);
+            }
+        }
+
+        // 0.12.9: the cloth's own normals are read once, in the garment's rest space (front = +Z). On the back they should face the back (nz below 0) and on the
+        // front the front (nz above 0). If both are the wrong way round the normals are inside out (a mirrored skater could do that): they are turned round.
+        private void NormalsCheck(ClothEntry e, Vector3[] nr)
+        {
+            try
+            {
+                if (!e.HaveUnpose || e.Legs || e.Hair || nr == null || e.Depth == null || e.SideN == null || e.Depth.Length != nr.Length || e.SideN.Length != nr.Length) return;
+                float frontSign = clothFlipBack.Value ? -1f : 1f;
+                double sb = 0.0, sf = 0.0;
+                int nb = 0, nf = 0;
+                for (int i = 0; i < nr.Length; i++)
+                {
+                    if (nr[i].sqrMagnitude < 0.25f || Mathf.Abs(e.SideN[i]) > 0.45f) continue;
+                    float bz = -e.Depth[i] * frontSign;                       // +1 at the very back, -1 at the front
+                    float nz = nr[i].z * frontSign;                           // + = faces the front
+                    if (bz > 0.5f) { sb += nz; nb++; }
+                    else if (bz < -0.5f) { sf += nz; nf++; }
+                }
+                if (nb < 20 || nf < 20) return;
+                float mb = (float)(sb / nb), mf = (float)(sf / nf);
+                bool inside = mb > 0.25f && mf < -0.25f;
+                if (inside)
+                    for (int i = 0; i < nr.Length; i++) nr[i] = -nr[i];
+                Logger.LogInfo(string.Format(CultureInfo.InvariantCulture,
+                    "Cloth: {0}: surface check: on the back {1} particles face the front by {2:0.00} (should be below 0), on the front {3} particles face the front by {4:0.00} (should be above 0){5}.",
+                    e.Name, nb, mb, nf, mf, inside ? ": both are the wrong way round, so the surface directions are turned round" : ""));
+            }
+            catch (Exception ex)
+            {
+                LogOnce("Surface check", ex);
+            }
+        }
+
+        // 0.12.7: 1 = the back of a light top ripples as in 0.12.6; lower = flatter and calmer
+        private float RippleK()
+        {
+            float k = backRippleCfg != null ? Mathf.Clamp01(backRippleCfg.Value) : 1f;
+            return k * (1f - SwitchAmount());                   // 0.12.10: calmer while riding switch
+        }
+
+        // 0.12.10: the cut of the "riding switch" calm-down in force right now: 0 = none (not switch, or SwitchStanceCalm 1), up to 1 - SwitchStanceCalm
+        private float SwitchAmount()
+        {
+            if (switchCalmCfg == null) return 0f;
+            return switchBlend * (1f - Mathf.Clamp01(switchCalmCfg.Value));
+        }
+
+        // 0.12.10: the damping that light tops get for 2.5 s after the switch flag changes (0.6 at the default, at most 0.8)
+        private float SwitchFlipDamp()
+        {
+            if (switchCalmCfg == null) return 0f;
+            return Mathf.Min(0.8f, 1.2f * (1f - Mathf.Clamp01(switchCalmCfg.Value)));
+        }
+
+        private void MarkLightTopsDirty()
+        {
+            foreach (ClothEntry e in clothed.Values)
+                if (e.Light && !e.Legs && !e.Hair) e.DirDirty = true;
+        }
+
+        // 0.12.10: reads PlayerData.IsSwitch (ten times a second, by name, found once, so a name that differs can never stop the plugin from compiling), eases
+        // switchBlend towards it over a second, and asks for a re-paint of the light tops while it moves and when the extra damping starts and ends.
+        // Does nothing at all when Clothing/SwitchStanceCalm is 1.
+        private void UpdateSwitchState()
+        {
+            try
+            {
+                if (switchCalmCfg == null || switchCalmCfg.Value >= 0.999f || gc == null || gc.playerData == null) return;
+                float now = Time.unscaledTime;
+                if (now >= switchReadNext)
+                {
+                    switchReadNext = now + 0.1f;
+                    object po = gc.playerData;
+                    if (!switchLooked)
+                    {
+                        switchLooked = true;
+                        System.Reflection.BindingFlags bf = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public;
+                        Type pt = po.GetType();
+                        switchProp = pt.GetProperty("IsSwitch", bf);
+                        if (switchProp == null) switchField = pt.GetField("IsSwitch", bf);
+                        if (switchProp == null && switchField == null)
+                            Logger.LogInfo("Cloth: the switch flag (PlayerData.IsSwitch) was not found, so Clothing/SwitchStanceCalm does nothing.");
+                    }
+                    bool sw = switchNow;
+                    if (switchProp != null) sw = Convert.ToBoolean(switchProp.GetValue(po, null));
+                    else if (switchField != null) sw = Convert.ToBoolean(switchField.GetValue(po));
+                    if (!switchSeen)
+                    {
+                        switchSeen = true;
+                        switchNow = sw;
+                        switchBlend = sw ? 1f : 0f;
+                    }
+                    else if (sw != switchNow)
+                    {
+                        switchNow = sw;
+                        switchFlipUntil = now + 2.5f;
+                        switchFlipOn = true;
+                        MarkLightTopsDirty();
+                        if (switchNotes < 8)
+                        {
+                            switchNotes++;
+                            Logger.LogInfo(string.Format(CultureInfo.InvariantCulture,
+                                "Stance: the game now says switch {0} (riding at {1:0.0} m/s). Tees, shirts and long sleeves get a calmer back for as long as it is on, and extra damping (at least {2:0.00}) for 2.5 s (Clothing/SwitchStanceCalm).",
+                                sw, clothVel.magnitude, SwitchFlipDamp()));
+                        }
+                    }
+                }
+                if (switchFlipOn && now > switchFlipUntil)
+                {
+                    switchFlipOn = false;
+                    MarkLightTopsDirty();                   // the damping goes back to its normal value
+                }
+                float goal = switchNow ? 1f : 0f;
+                if (!Mathf.Approximately(switchBlend, goal))
+                {
+                    switchBlend = Mathf.MoveTowards(switchBlend, goal, Mathf.Min(Time.unscaledDeltaTime, 0.1f));    // a second from one to the other
+                    MarkLightTopsDirty();
+                }
+            }
+            catch (Exception ex)
+            {
+                LogOnce("Switch calm", ex);
+                switchCalmCfg = null;                           // never again, if it fails once
+            }
+        }
+
+        private float SleeveCalm()
+        {
+            return sleeveTopCfg != null ? Mathf.Clamp01(sleeveTopCfg.Value) : 1f;
+        }
+
+        private static readonly string[] SweaterWords =
+        {
+            "sweater", "sweatshirt", "crewneck", "crew neck", "pullover", "cardigan", "jumper", "knit"
+        };
+
+        // 0.12.13: a sweater by name (the 411 Crewneck, msweater_...): not the long sleeves (mshirtlong_...), not the hoodies
+        private static bool IsSweaterByName(ClothEntry e)
+        {
+            if (e.Name == null) return false;
+            string nm = e.Name.ToLowerInvariant();
+            for (int i = 0; i < SweaterWords.Length; i++)
+                if (nm.Contains(SweaterWords[i])) return true;
+            return false;
+        }
+
+        // 0.12.13: how loose (metres, the Cloth looseness slider's value) each part of a top may be.
+        //  - hoodies, jackets and other heavy tops: at most Clothing/SweaterLooseMax (x of ClothLooseBase), everywhere
+        //  - sweaters and long sleeves: Clothing/LongSleeveLooseAdd more on the body and the forearms, not from the shoulder to the elbow;
+        //    a sweater by name keeps the limit on its upper arms (and on its whole body if the addition is off for sweaters)
+        //  - everything else (tees, shirts, pants, hair): the slider, as before
+        // split = the upper arm and the rest differ (PaintPins then blends between them with a mask)
+        private void LooseSplit(ClothEntry e, out float armLoose, out float bodyLoose, out bool split)
+        {
+            armLoose = clothLoose;
+            bodyLoose = clothLoose;
+            split = false;
+            if (e.Legs || e.Hair) return;
+            float capM = (sweaterMaxCfg != null && sweaterMaxCfg.Value >= 0f) ? sweaterMaxCfg.Value * ClothLooseBase : -1f;
+            if (!e.SleeveTop)
+            {
+                if (!e.Light && capM >= 0f) { armLoose = Mathf.Min(clothLoose, capM); bodyLoose = armLoose; }
+                return;
+            }
+            float addM = longAddCfg != null ? Mathf.Clamp(longAddCfg.Value, 0f, 4f) * ClothLooseBase : 0f;
+            bool sweater = capM >= 0f && IsSweaterByName(e);
+            bool alsoSweaters = longAddSweatersCfg == null || longAddSweatersCfg.Value;
+            if (sweater && (addM <= 0f || !alsoSweaters))
+            {
+                armLoose = Mathf.Min(clothLoose, capM);
+                bodyLoose = armLoose;
+                return;
+            }
+            armLoose = sweater ? Mathf.Min(clothLoose, capM) : clothLoose;
+            bodyLoose = clothLoose + addM;
+            split = Mathf.Abs(bodyLoose - armLoose) > 0.00001f;
+        }
+
+        // 0.12.13: one line in the log for each sweater, long sleeve and hoodie when it is made
+        private void LogLooseness(ClothEntry e)
+        {
+            try
+            {
+                if (e.Legs || e.Hair || (e.Light && !e.SleeveTop)) return;
+                float al, bl;
+                bool sp;
+                LooseSplit(e, out al, out bl, out sp);
+                string what = sp
+                    ? string.Format(CultureInfo.InvariantCulture, "body {0:0.0} cm, forearms {0:0.0} cm{1}, shoulder to elbow {2:0.0} cm",
+                                    bl * 100f, e.Cuff != null ? "" : " (no wrist hold found: the arms count as upper arms, so only the body)", al * 100f)
+                    : string.Format(CultureInfo.InvariantCulture, "{0:0.0} cm everywhere", bl * 100f);
+                Logger.LogInfo(string.Format(CultureInfo.InvariantCulture,
+                    "Cloth: {0}: base looseness {1}; the slider is at {2:0.00}x ({3:0.0} cm). SweaterLooseMax {4}, LongSleeveLooseAdd {5}, hem weight {6} m/s^2 (config file, Clothing section).",
+                    e.Name, what, clothLoose / ClothLooseBase, clothLoose * 100f,
+                    sweaterMaxCfg != null ? sweaterMaxCfg.Value.ToString("0.00", CultureInfo.InvariantCulture) : "?",
+                    longAddCfg != null ? longAddCfg.Value.ToString("0.00", CultureInfo.InvariantCulture) : "?",
+                    (e.SleeveTop && sleeveHemWeightCfg != null) ? sleeveHemWeightCfg.Value.ToString("0.0", CultureInfo.InvariantCulture) : "0"));
+            }
+            catch (Exception) { }
+        }
+
         private static bool IsLightTop(ClothEntry e, int particles)
         {
             if (e.Legs || e.Hair) return false;
             string nm = e.Name != null ? e.Name.ToLowerInvariant() : "";
             for (int i = 0; i < HeavyTopWords.Length; i++)
                 if (nm.Contains(HeavyTopWords[i])) return false;
-            return particles < 3000;
+            if (particles < 3000) return true;
+            // 0.12.8: a custom tee or shirt with a finer mesh is still a tee (it counted as a hoodie before: no wandering breeze, another back mask)
+            if (particles <= 9000)
+            {
+                for (int i = 0; i < TeeTopWords.Length; i++)
+                    if (nm.Contains(TeeTopWords[i])) return true;
+                if (HasTeeWord(nm)) return true;
+            }
+            return false;
+        }
+
+        private static readonly string[] TeeTopWords = { "t-shirt", "tshirt", "t shirt", "shirt", "jersey", "polo", "henley" };
+
+        // "tee" as a word of its own ("Bar Tee Grey", "Tee_Black"), not inside "street" or "guarantee"
+        private static bool HasTeeWord(string nm)
+        {
+            int i = 0;
+            while (i < nm.Length && (i = nm.IndexOf("tee", i, StringComparison.Ordinal)) >= 0)
+            {
+                bool before = i == 0 || !char.IsLetter(nm[i - 1]);
+                int end = i + 3;
+                bool after = end >= nm.Length || !char.IsLetter(nm[end]) || (nm[end] == 's' && (end + 1 >= nm.Length || !char.IsLetter(nm[end + 1])));
+                if (before && after) return true;
+                i++;
+            }
+            return false;
         }
 
         // Finds, once, the bone a hair mesh is skinned to (the skater's head) and that bone's bind pose. With them a direction
@@ -5198,7 +6181,7 @@ namespace SkaterXLStatsMenu
                 // bone that carries the middle of the garment, whichever way the skater stands
                 string tag = e.Hair ? "Hair: " : "Cloth: ";
                 int best = -1;
-                Animator anim = r.GetComponentInParent<Animator>();
+                Animator anim = HumanAnimatorOf(r);
                 if (e.Hair)
                 {
                     Transform head = (anim != null && anim.isHuman) ? anim.GetBoneTransform(HumanBodyBones.Head) : null;
@@ -5224,7 +6207,7 @@ namespace SkaterXLStatsMenu
                         }
                     if (best < 0)
                     {
-                        string[] words = e.Legs ? new string[] { "hips", "pelvis", "spine" } : new string[] { "chest", "spine", "hips", "pelvis" };
+                        string[] words = e.Legs ? new string[] { "hips", "pelvis", "spine" } : new string[] { "chest", "spine1", "spine", "hips", "pelvis" };
                         for (int k = 0; k < words.Length && best < 0; k++)
                             for (int i = 0; i < bones.Length; i++)
                                 if (bones[i] != null && bones[i].name.ToLowerInvariant().Contains(words[k])) { best = i; break; }
@@ -5299,8 +6282,8 @@ namespace SkaterXLStatsMenu
         private bool StandLegsUp(ClothEntry e, Vector3[] u)
         {
             if (e.Rend == null || e.DriveBone == null) return false;
-            Animator anim = e.Rend.GetComponentInParent<Animator>();
-            if (anim == null || !anim.isHuman) return false;
+            Animator anim = HumanAnimatorOf(e.Rend);
+            if (anim == null) return false;
             Transform fl = anim.GetBoneTransform(HumanBodyBones.LeftFoot);
             Transform fr = anim.GetBoneTransform(HumanBodyBones.RightFoot);
             if (fl == null) fl = anim.GetBoneTransform(HumanBodyBones.LeftLowerLeg);
@@ -5375,8 +6358,8 @@ namespace SkaterXLStatsMenu
         private int AnkleEndFromSkeleton(ClothEntry e, int a)
         {
             if (e.Rend == null) return 0;
-            Animator anim = e.Rend.GetComponentInParent<Animator>();
-            if (anim == null || !anim.isHuman) return 0;
+            Animator anim = HumanAnimatorOf(e.Rend);
+            if (anim == null) return 0;
             Transform fl = anim.GetBoneTransform(HumanBodyBones.LeftFoot);
             Transform fr = anim.GetBoneTransform(HumanBodyBones.RightFoot);
             Transform hp = anim.GetBoneTransform(HumanBodyBones.Hips);
@@ -5491,6 +6474,7 @@ namespace SkaterXLStatsMenu
             float small = Mathf.Min(gap[0], gap[1]);
             int skel = AnkleEndFromSkeleton(e, a);
             bool gapClear = big >= 0.03f && big >= 2f * small;
+            e.LegsGapOk = gapClear;                                     // 0.12.12: if not, the pants are measured again while riding (RemeasureLegs)
             int boneEnd = 0;
             if (!gapClear && skel == 0) boneEnd = AnkleEndByBones(e, c, a, lo[a], hi[a]);       // 0.9.4
             bool ankleHigh;
@@ -5573,11 +6557,31 @@ namespace SkaterXLStatsMenu
             try
             {
                 if (e.Rend == null || posed == null || posed.Length == 0) return;
-                Animator anim = e.Rend.GetComponentInParent<Animator>();
-                if (anim == null || !anim.isHuman) return;
-                Transform hl = anim.GetBoneTransform(HumanBodyBones.LeftHand);
-                Transform hr = anim.GetBoneTransform(HumanBodyBones.RightHand);
-                if (hl == null && hr == null) return;
+                Animator anim = HumanAnimatorOf(e.Rend);
+                Transform hl = anim != null ? anim.GetBoneTransform(HumanBodyBones.LeftHand) : null;
+                Transform hr = anim != null ? anim.GetBoneTransform(HumanBodyBones.RightHand) : null;
+                if (hl == null && hr == null)
+                {
+                    // 0.12.5: no humanoid Animator (the game rebuilt the skater): the hands are the garment's own bones called ...hand... (finger bones left out)
+                    Transform[] gb = e.Rend.bones;
+                    if (gb != null)
+                        for (int bi = 0; bi < gb.Length; bi++)
+                        {
+                            if (gb[bi] == null) continue;
+                            string bn = gb[bi].name.ToLowerInvariant();
+                            if (!bn.Contains("hand") || bn.Contains("index") || bn.Contains("middle") || bn.Contains("ring") ||
+                                bn.Contains("pinky") || bn.Contains("thumb") || bn.Contains("finger")) continue;
+                            if (hl == null) hl = gb[bi];
+                            else if (hr == null) hr = gb[bi];
+                        }
+                    if (hl == null && hr == null)
+                    {
+                        Logger.LogInfo("Cloth: " + e.Name + ": no humanoid skeleton and no hand bones found for it, so its sleeve ends are not held at the wrists.");
+                        return;
+                    }
+                    Logger.LogInfo("Cloth: " + e.Name + ": no humanoid skeleton found; the wrists are taken from its bones '" +
+                                   (hl != null ? hl.name : "-") + "' and '" + (hr != null ? hr.name : "-") + "'.");
+                }
                 Matrix4x4 l2w = e.Rend.transform.localToWorldMatrix;
                 Vector3 wl = hl != null ? hl.position : Vector3.zero;
                 Vector3 wr = hr != null ? hr.position : Vector3.zero;
@@ -6166,6 +7170,92 @@ namespace SkaterXLStatsMenu
             }
         }
 
+        // 0.12.12: chino pants made while the legs were together (after a pause, a map change, a respawn) are measured by guesses (the skeleton, the pants' own
+        // bones) that were wrong every time in the logs: the waist end was taken for the hem, the hem was pinned and the animation sat at the hips (960 free
+        // particles instead of 1405, half the leash at the hem). Only the gap between the legs is reliable, and it is there while the skater rides. So such pants
+        // are measured again while riding: the weights are cleared and PaintPins works them out again from the cloth as it is (the cloth is not made again, so
+        // there is no hitch; the leash eases to the new values). First try 3 s after the make, then every 5 s at 2.5 m/s or more, 8 tries at most.
+        private void RemeasureLegs(ClothEntry e)
+        {
+            try
+            {
+                if (!IsChinoPants(e) || e.Sim == null || !e.Sim.enabled || e.Weights == null || e.LegsGapOk || e.LegsRetries >= 8) return;
+                float now = Time.unscaledTime;
+                if (e.NextLegsTry <= 0f)
+                {
+                    e.NextLegsTry = now + 3f;
+                    return;
+                }
+                if (now < e.NextLegsTry || Time.timeScale < 0.01f || clothVel.magnitude < 2.5f) return;
+                e.LegsRetries++;
+                e.NextLegsTry = now + 5f;
+                e.Weights = null;                               // PaintPins measures the pants again, from the cloth as it is now
+                e.DirDirty = true;
+                clothApplyTimer = 0f;
+                Logger.LogInfo(string.Format(CultureInfo.InvariantCulture,
+                    "Cloth: {0}: the legs were not clearly apart when these pants were made, so they are measured again now that you ride at {1:0.0} m/s (try {2} of 8).",
+                    e.Name, clothVel.magnitude, e.LegsRetries));
+            }
+            catch (Exception ex)
+            {
+                LogOnce("Measuring the pants again", ex);
+                e.LegsRetries = 99;
+            }
+        }
+
+        // 0.12.11: pants lose their animation after a few minutes. Every 45 s while riding (10 notes at most per piece), the log says how long the pants have been
+        // there and, in four bands from the hem up (0-15%, 15-30%, 30-50%, above 50% of the leg), the average leash that is written and the one that is wanted,
+        // for the particles that may move at all. If the leash shrinks over the minutes, or never reaches what is wanted, it shows here. Changes nothing.
+        private void NotePants(ClothEntry e)
+        {
+            try
+            {
+                if (!e.Legs || e.Hair || e.Sim == null || !e.Sim.enabled || e.Weights == null || e.Applied == null || e.Target == null || e.Height == null) return;
+                float now = Time.unscaledTime;
+                if (e.PantsT0 <= 0f)
+                {
+                    e.PantsT0 = now;
+                    e.NextPantsNote = now + 30f;
+                    return;
+                }
+                if (now < e.NextPantsNote || e.PantsNotes >= 10 || Time.timeScale < 0.01f || clothVel.magnitude < 3f) return;
+                int n = e.Applied.Length;
+                if (e.Weights.Length != n || e.Target.Length != n || e.Height.Length != n) return;
+                e.NextPantsNote = now + 45f;
+                e.PantsNotes++;
+                float[] sa = new float[4];
+                float[] st = new float[4];
+                int[] cnt = new int[4];
+                int free = 0;
+                for (int i = 0; i < n; i++)
+                {
+                    if (e.Weights[i] <= 0f) continue;
+                    free++;
+                    float h = e.Height[i];
+                    int b = h < 0.15f ? 0 : (h < 0.3f ? 1 : (h < 0.5f ? 2 : 3));
+                    sa[b] += e.Applied[i];
+                    st[b] += e.Target[i];
+                    cnt[b]++;
+                }
+                StringBuilder sb = new StringBuilder();
+                string[] nm = { "0-15%", "15-30%", "30-50%", "above" };
+                for (int b = 0; b < 4; b++)
+                {
+                    if (b > 0) sb.Append("; ");
+                    if (cnt[b] == 0) sb.Append(nm[b]).Append(" none");
+                    else sb.Append(string.Format(CultureInfo.InvariantCulture, "{0} {1:0.0} / {2:0.0} cm ({3})", nm[b], 100f * sa[b] / cnt[b], 100f * st[b] / cnt[b], cnt[b]));
+                }
+                Logger.LogInfo(string.Format(CultureInfo.InvariantCulture,
+                    "Pants: {0}: {1:0} s since the first look; riding at {2:0.0} m/s; {3} particles may move. Leash written / wanted from the hem up: {4}. Sleep threshold {5:0.0000}, breeze push {6:0.0} m/s^2, Pants motion {7:0.00}, looseness {8:0.00}, enabled {9}.",
+                    e.Name, now - e.PantsT0, clothVel.magnitude, free, sb.ToString(), e.Sim.sleepThreshold, e.Sim.externalAcceleration.magnitude, pantsMove, clothLoose, e.Sim.enabled));
+            }
+            catch (Exception ex)
+            {
+                LogOnce("Pants notes", ex);
+                e.PantsNotes = 99;
+            }
+        }
+
         private int CountParticles(Cloth sim)
         {
             try
@@ -6262,6 +7352,7 @@ namespace SkaterXLStatsMenu
                     return;
                 }
                 entry.Light = IsLightTop(entry, n);                          // known before the first paint (the bending below depends on it)
+                entry.SleeveTop = IsSleeveTopByName(entry);                  // 0.12.5 (a custom top with a name that says nothing is found by its sleeves, see ComputeClothWeights)
                 if (entry.Hair && n > 12000) entry.NbSkip = true;           // a big head of hair: no neighbour lists (they would take too long)
                 if (!entry.Legs && !entry.NbSkip && (!entry.Hair || entry.Swing))
                 {
@@ -6302,10 +7393,21 @@ namespace SkaterXLStatsMenu
                 }
                 else
                 {
-                    bend = Mathf.Clamp01(clothBend) * (e.Light ? 0.7f : 1f);      // a shirt folds and ripples more easily than a hoodie
+                    // 0.12.7: a light top is a little stiffer (x0.7 at BackRipple 1, up to x1 at 0) and gets some damping (0.4 * (1 - BackRipple), only when the slider
+                    // is lower): with the damping at 0 nothing calmed the ripples on the back once they began
+                    float ripS = (e.Light && !e.Legs) ? RippleK() : 1f;
+                    bend = Mathf.Clamp01(clothBend) * (e.Light ? Mathf.Lerp(1f, 0.7f, ripS) : 1f);      // a shirt folds and ripples more easily than a hoodie
                     damp = Mathf.Clamp01(clothDamp);
+                    if (e.Light && !e.Legs) damp = Mathf.Max(damp, 0.4f * (1f - ripS));
+                    if (e.Light && !e.Legs && switchFlipOn) damp = Mathf.Max(damp, SwitchFlipDamp());      // 0.12.10: 2.5 s after a change of stance
                     velScale = Mathf.Clamp01(clothMotion);
                     accScale = Mathf.Clamp01(clothMotion * 2f);
+                    // 0.12.5: sweaters and long sleeves: a stiffer cloth, and some damping even if the slider is at 0 (nothing stopped the flapping)
+                    if (e.SleeveTop && SleeveCalm() < 0.999f)
+                    {
+                        bend = Mathf.Max(bend, 0.8f);
+                        damp = Mathf.Max(damp, 0.35f);
+                    }
                 }
                 if (Mathf.Abs(c.bendingStiffness - bend) > 0.0001f) c.bendingStiffness = bend;
                 if (Mathf.Abs(c.damping - damp) > 0.0001f) c.damping = damp;
@@ -6318,10 +7420,27 @@ namespace SkaterXLStatsMenu
                     if (c.friction > 0.001f) c.friction = 0f;
                     if (c.sleepThreshold > 0.0001f) c.sleepThreshold = 0.0001f;
                 }
+                // 0.12.11: pants stay awake (a cloth that falls asleep stops moving); the log says once what the threshold was
+                if (e.Legs && !e.Hair && pantsSleepCfg != null && pantsSleepCfg.Value)
+                {
+                    if (c.sleepThreshold > 0.0001f)
+                    {
+                        if (!e.SleepLogged)
+                        {
+                            e.SleepLogged = true;
+                            Logger.LogInfo(string.Format(CultureInfo.InvariantCulture,
+                                "Cloth: {0}: its sleep threshold was {1:0.0000}; it is set to 0.0001 so the pants are never put to sleep (Clothing/PantsNeverSleep).",
+                                e.Name, c.sleepThreshold));
+                        }
+                        c.sleepThreshold = 0.0001f;
+                    }
+                }
                 bool swingBefore = e.Swing;
+                bool sleeveBefore = e.SleeveTop;
                 PaintPins(e, ease);
                 // a ponytail found by its shape (PaintPins measures it the first time) gets the swinging hair settings at once
-                if (e.Swing != swingBefore) ApplyClothSettings(e, ease);
+                // (0.12.5: so does a top that was found to be a long sleeve by its sleeves)
+                if (e.Swing != swingBefore || e.SleeveTop != sleeveBefore) ApplyClothSettings(e, ease);
             }
             catch (Exception ex)
             {
@@ -6636,6 +7755,33 @@ namespace SkaterXLStatsMenu
                 float mid = (xs[v.Length / 4] + xs[(v.Length * 3) / 4]) * 0.5f;
                 xc = mid;
                 halfW = Mathf.Max(0.05f, Mathf.Max(Mathf.Abs(min.x - mid), Mathf.Abs(max.x - mid)));
+                // 0.12.4: the sides of a top are "free" or "pinned" by how far they are from the middle in units of this width. Tees and hoodies come out at
+                // 0.26-0.34 m with the arms down and at 0.45-0.65 m with the arms out (the log had both, about one make-up in three after a pause), and then
+                // the torso's sides were pinned instead of free. A top measured wide is made again in a few seconds (twice at most per pause).
+                // 0.12.8: a tee-sized light top (the game's tees: 1092 particles) measures 0.26-0.28 m wide and reaches 0.22-0.26 m to the back; 10 makes in the log did.
+                // One came out 0.35 m wide, 0.30 m deep and with a third fewer free particles, was kept (it is under 0.45 m) and moved differently from the others.
+                bool teeSize = v.Length >= 900 && v.Length <= 1300 && IsLightTop(e, v.Length);
+                bool tooWide = halfW > 0.45f || (teeSize && (halfW > 0.31f || max.z > 0.29f));
+                if (unposed && e.Rend != null && tooWide)
+                {
+                    int wid = e.Rend.GetInstanceID();
+                    int wt;
+                    wideTries.TryGetValue(wid, out wt);
+                    if (wt < 2)
+                    {
+                        wideTries[wid] = wt + 1;
+                        e.Remake = true;
+                        Logger.LogInfo(string.Format(CultureInfo.InvariantCulture,
+                            "Cloth: {0}: it was measured with the arms out or leaning (half width {1:0.00} m and {2:0.00} m to the back; a tee is usually 0.27 and 0.25); it is taken off and made again in about 2 s (try {3} of 2).",
+                            e.Name, halfW, max.z, wt + 1));
+                    }
+                    else if (teeSize && halfW > 0.29f)
+                    {
+                        Logger.LogInfo(string.Format(CultureInfo.InvariantCulture,
+                            "Cloth: {0}: it was measured wide again (half width {1:0.00} m); its width is held at 0.29 m so it moves like the other tees.", e.Name, halfW));
+                        halfW = 0.29f;
+                    }
+                }
             }
             float height = Mathf.Max(0.001f, max.y - min.y);
 
@@ -6784,6 +7930,18 @@ namespace SkaterXLStatsMenu
                     Logger.LogInfo("Cloth: " + e.Name + ": a tee has no cuffs, so no sleeve or hem is held at the wrists.");
                 }
                 else BuildCuffs(e, posed);
+                // 0.12.5: custom gear with a name that says nothing: a top whose sleeves reach the wrists (and is not a hoodie or jacket by name) is a long sleeve
+                bool sleeveByName = e.SleeveTop;
+                if (!e.SleeveTop && e.Cuff != null && !IsOuterByName(e)) e.SleeveTop = true;
+                if (e.Light && RippleK() < 0.999f)
+                    Logger.LogInfo(string.Format(CultureInfo.InvariantCulture,
+                        "Cloth: {0}: a light top: the ripples on its back are cut to {1:0}% (Clothing/BackRipple); damping at least {2:0.00}.",
+                        e.Name, 100f * RippleK(), 0.4f * (1f - RippleK())));
+                if (e.SleeveTop && SleeveCalm() < 0.999f)
+                    Logger.LogInfo(string.Format(CultureInfo.InvariantCulture,
+                        "Cloth: {0}: a sweater or long sleeve (found {1}): its movement is cut to {2:0}%, and its cloth is stiffer and calmer (Clothing/SleeveTopMotion).",
+                        e.Name, sleeveByName ? "by its name" : "by its sleeves", 100f * SleeveCalm()));
+                LogLooseness(e);                                                // 0.12.13
             }
             if (chino)
             {
@@ -6796,14 +7954,30 @@ namespace SkaterXLStatsMenu
                         else { pr++; if (e.Weights[i] > 0f) fr++; }
                     }
                     Logger.LogInfo(string.Format(CultureInfo.InvariantCulture,
-                        "Cloth: {0}: chino pants measured along the legs ({1}): left leg {2} particles ({3} free), right leg {4} particles ({5} free); free up to {6:0.00} of the leg.",
-                        e.Name, legInfo, pl, fl, pr, fr, legTh));
+                        "Cloth: {0}: chino pants measured along the legs ({1}): left leg {2} particles ({3} free), right leg {4} particles ({5} free); free up to {6:0.00} of the leg.{7}",
+                        e.Name, legInfo, pl, fl, pr, fr, legTh,
+                        e.LegsGapOk ? "" : " The legs were close together, so the ankle end may be wrong (about 1405 free particles is what a good measure gives); it is measured again while you ride."));
                 }
                 else
                 {
                     Logger.LogInfo(string.Format(CultureInfo.InvariantCulture,
                         "Cloth: {0}: chino pants: the legs could not be measured ({1}); the old height measure is used, free up to {2:0.00} of the height so they cannot get too loose.",
                         e.Name, legInfo, legTh));
+                }
+            }
+            // 0.12.8: a tee-sized light top normally has 68-73% of its particles free (745-797 of 1092 in the log); one make had 55% (600): made again (twice at most)
+            if (unposed && e.Light && !e.Legs && !e.Hair && !e.Remake && e.Rend != null && v.Length >= 900 && v.Length <= 1300 && free < 0.62f * v.Length)
+            {
+                int fid = e.Rend.GetInstanceID();
+                int ft;
+                wideTries.TryGetValue(fid, out ft);
+                if (ft < 2)
+                {
+                    wideTries[fid] = ft + 1;
+                    e.Remake = true;
+                    Logger.LogInfo(string.Format(CultureInfo.InvariantCulture,
+                        "Cloth: {0}: only {1} of {2} particles came out free (a tee usually has about 70%); it is taken off and made again in about 2 s (try {3} of 2).",
+                        e.Name, free, v.Length, ft + 1));
                 }
             }
             Logger.LogInfo(string.Format(CultureInfo.InvariantCulture,
@@ -6921,6 +8095,7 @@ namespace SkaterXLStatsMenu
                             fresh[i] = rn.sqrMagnitude > 0.000001f ? rn.normalized : Vector3.zero;
                         }
                     }
+                    NormalsCheck(e, fresh);                                    // 0.12.9
                     e.Normals = fresh;
                 }
             }
@@ -6942,7 +8117,8 @@ namespace SkaterXLStatsMenu
             // may move twice as much (the hoodie keeps its 0.4 and 3 cm), and they also get a push along the back of the
             // torso (see UpdateClothWind), which gives the lower back something to billow against
             float backMove = (e.Light ? 0.65f : 0.4f) * moving;
-            float backCap = e.Light ? 0.04f : 0.03f;
+            float rip = e.Light ? RippleK() : 1f;                                    // 0.12.7: Clothing/BackRipple (light tops only)
+            float backCap = e.Light ? 0.04f * Mathf.Lerp(0.85f, 1f, rip) : 0.03f;
             float frontSign = clothFlipBack.Value ? -1f : 1f;                         // the model's front is +Z unless flipped
             bool backOn = backMove > 0f && !e.Legs && e.Depth != null && e.Depth.Length == n &&
                           e.Height != null && e.SideN != null;
@@ -6951,6 +8127,14 @@ namespace SkaterXLStatsMenu
             // work, and a big margin made the hem and cuffs flare. (The slider can still raise or remove it.)
             float floor = (e.CollGen != 0 && e.Height != null && !e.Legs) ? 0.012f * collidePush : 0f;
             float[] heat = (e.Heat != null && e.Heat.Length == n) ? e.Heat : null;
+            float calmK = (e.SleeveTop && !e.Legs) ? SleeveCalm() : 1f;                // 0.12.5: sweaters and long sleeves move less
+            // 0.12.13: the looseness of each part (see LooseSplit): heavy tops are held to Clothing/SweaterLooseMax, sweaters and long sleeves are looser on the body and
+            // the forearms (not from the shoulder to the elbow: a mask from the position across the garment and the wrist hold)
+            float armLoose, bodyLoose;
+            bool looseSplit;
+            LooseSplit(e, out armLoose, out bodyLoose, out looseSplit);
+            bool looseMask = looseSplit && e.SideN != null && e.SideN.Length == n;
+            bool looseCuff = looseMask && e.Cuff != null && e.Cuff.Length == n;
 
             for (int i = 0; i < n; i++)
             {
@@ -6980,7 +8164,16 @@ namespace SkaterXLStatsMenu
                         if (nz > 0f) scale *= 1f - 0.6f * moving * Mathf.Min(1f, nz * 1.5f);
                     }
                 }
-                float leash = w * clothLoose * scale;
+                float loose = looseSplit ? armLoose : bodyLoose;
+                if (looseMask)
+                {
+                    // 1 on the torso, 0 on the sleeve; the forearm (within about 26 cm of the wrist: Cuff from 0.05 to 0.35) counts as body again
+                    float sd = Mathf.Abs(e.SideN[i]);
+                    float torsoL = e.Light ? Smooth(0.82f, 0.55f, sd) : Smooth(0.65f, 0.4f, sd);
+                    float fore = looseCuff ? Smooth(0.05f, 0.35f, e.Cuff[i]) : 0f;
+                    loose = Mathf.Lerp(armLoose, bodyLoose, Mathf.Clamp01(torsoL + (1f - torsoL) * fore));
+                }
+                float leash = w * loose * scale * calmK;
                 if (e.Legs) leash *= pantsMove;                                           // the Pants motion slider
                 if (floor > 0f) leash = Mathf.Max(leash, floor * Smooth(0.35f, 0.15f, e.Height[i]));
 
@@ -6993,8 +8186,11 @@ namespace SkaterXLStatsMenu
                     float g = Smooth(0.9f, 0.15f, e.Height[i]) * Smooth(0.15f, 0.5f, bz) * torso;
                     // a shirt's back does not move as one block: a smooth pattern across it (a bit more here, a bit less
                     // there, no sharp edges) lets the wandering wind (see UpdateClothWind) raise ripples
-                    float wave = e.Light ? 0.55f + 0.9f * Mathf.PerlinNoise(e.SideN[i] * 2.2f + 5.3f, e.Height[i] * 3.4f + 9.7f) : 1f;
-                    if (g > 0f) leash = Mathf.Max(leash, Mathf.Min(backCap, backMove * g * wave * clothLoose * boost));
+                    // 0.12.7: a wider pattern (about 3 bumps across instead of 5) that swings less (0.45 .. 1.55 of the mean at 1; down to 0.3 of that swing)
+                    float wave = e.Light
+                        ? 1f + 0.9f * Mathf.Lerp(0.3f, 1f, rip) * (Mathf.PerlinNoise(e.SideN[i] * Mathf.Lerp(1.3f, 2.2f, rip) + 5.3f, e.Height[i] * Mathf.Lerp(1.9f, 3.4f, rip) + 9.7f) - 0.5f)
+                        : 1f;
+                    if (g > 0f) leash = Mathf.Max(leash, Mathf.Min(backCap * calmK, backMove * g * wave * loose * boost * calmK));
                 }
 
                 // the cuffs: held exactly where the model puts them, whatever else asked for (wind, push-out, back) - see BuildCuffs
@@ -7205,6 +8401,8 @@ namespace SkaterXLStatsMenu
             stX.active.textColor = new Color(0.08f, 0.33f, 0.80f, 1f);
             stField = MakeStyle(24, FontStyle.BoldAndItalic, Ink, TextAnchor.MiddleLeft, false);
             stBtn = MakeStyle(26, FontStyle.BoldAndItalic, Color.white, TextAnchor.MiddleCenter, false);
+            stVersion = MakeStyle(15, FontStyle.Italic, new Color(Grey.r, Grey.g, Grey.b, 0.75f), TextAnchor.MiddleLeft, false);
+            stVersionBlue = MakeStyle(15, FontStyle.BoldAndItalic, Blue, TextAnchor.MiddleLeft, false);
 
             stylesReady = true;
             Logger.LogInfo("Menu styles ready.");
@@ -7989,6 +9187,497 @@ namespace SkaterXLStatsMenu
             return false;
         }
 
+        // ---------------------------------------------------------------- 0.11.1: notes in the log about scene changes and freezes
+        // Nothing here changes the game. It only writes lines to the log:
+        //  - "Scene: ..." at once when a scene is loaded or unloaded or the active scene changes (the mod's own check looks every 0.2 s and says
+        //    nothing while the mod is switched off);
+        //  - "Alive: ..." every 5 s while the mod is switched off (or time stands still after a scene change): the main thread still runs Update;
+        //  - "Watch: ..." from a second thread when the main thread has not run Update for 3 s, and when it runs again. It uses no Unity calls:
+        //    only numbers that the main thread wrote.
+        private ConfigEntry<bool> sceneNotesCfg;
+        private System.Diagnostics.Stopwatch dbgClock;
+        private long dbgTickAt;                              // dbgClock milliseconds of the last Update (the main thread writes it, the watch thread reads it)
+        private long dbgEventAt = -1000000L;                 // dbgClock milliseconds of the last scene event
+        private volatile bool dbgWatchOn;                    // the watch thread may speak: a scene changed lately, or the mod is switched off
+        private volatile bool dbgHeld;                       // the mod was switched off at the last Update
+        private volatile string dbgScene = "";               // the active scene at the last scene event or "Alive" line
+        private volatile int dbgFrame;
+        private float dbgBeatAt;
+        private int dbgBeats;
+        private System.Threading.Timer dbgTimer;
+        private int dbgBusy;
+        private bool dbgStuck;
+        private long dbgStuckLogAt;
+        private int dbgWatchLines;
+        private readonly object ulLock = new object();                  // 0.11.3: errors Unity logged near a scene change (any thread writes, Update writes them to the log)
+        private readonly List<string> ulQueue = new List<string>();
+        private int ulCount;
+
+        private void DebugUnityLog(string condition, string stackTrace, LogType type)
+        {
+            try
+            {
+                if (type != LogType.Exception && type != LogType.Error && type != LogType.Assert) return;
+                if (!dbgWatchOn) return;
+                lock (ulLock)
+                {
+                    if (ulCount >= 40) return;
+                    ulCount++;
+                    string c = condition ?? "";
+                    if (c.Length > 300) c = c.Substring(0, 300);
+                    StringBuilder sb = new StringBuilder();
+                    sb.Append("Game error (").Append(type.ToString()).Append(") near a scene change: ").Append(c.Replace('\n', ' '));
+                    if (!string.IsNullOrEmpty(stackTrace))
+                    {
+                        string[] sl = stackTrace.Split(new char[] { '\n' });
+                        for (int i = 0; i < sl.Length && i < 8; i++)
+                        {
+                            string t = sl[i].Trim();
+                            if (t.Length == 0) continue;
+                            sb.Append(" | ").Append(t.Length > 140 ? t.Substring(0, 140) : t);
+                        }
+                    }
+                    ulQueue.Add(sb.ToString());
+                }
+            }
+            catch (Exception) { }
+        }
+
+        private void DebugFlushUnity()
+        {
+            string[] lines;
+            lock (ulLock)
+            {
+                if (ulQueue.Count == 0) return;
+                lines = ulQueue.ToArray();
+                ulQueue.Clear();
+            }
+            for (int i = 0; i < lines.Length; i++) Logger.LogInfo(lines[i]);
+        }
+
+        private void DebugStart()
+        {
+            try
+            {
+                if (sceneNotesCfg == null || !sceneNotesCfg.Value) return;
+                dbgClock = System.Diagnostics.Stopwatch.StartNew();
+                UnityEngine.SceneManagement.SceneManager.sceneLoaded += DebugSceneLoaded;
+                UnityEngine.SceneManagement.SceneManager.sceneUnloaded += DebugSceneUnloaded;
+                UnityEngine.SceneManagement.SceneManager.activeSceneChanged += DebugSceneActive;
+                Application.logMessageReceivedThreaded += DebugUnityLog;
+                dbgTimer = new System.Threading.Timer(DebugWatch, null, 2000, 1000);
+                Logger.LogInfo("Scene notes: on (the log says when a scene changes and when the game stands still). Config Log/SceneNotes switches them off.");
+            }
+            catch (Exception ex) { LogOnce("Scene notes", ex); }
+        }
+
+        private void DebugStop()
+        {
+            try
+            {
+                UnityEngine.SceneManagement.SceneManager.sceneLoaded -= DebugSceneLoaded;
+                UnityEngine.SceneManagement.SceneManager.sceneUnloaded -= DebugSceneUnloaded;
+                UnityEngine.SceneManagement.SceneManager.activeSceneChanged -= DebugSceneActive;
+                Application.logMessageReceivedThreaded -= DebugUnityLog;
+                if (dbgTimer != null)
+                {
+                    dbgTimer.Dispose();
+                    dbgTimer = null;
+                }
+            }
+            catch (Exception) { }
+        }
+
+        private static string DebugName(UnityEngine.SceneManagement.Scene s)
+        {
+            try { return s.IsValid() ? s.name : "(none)"; }
+            catch (Exception) { return "?"; }
+        }
+
+        private string DebugScenes()
+        {
+            StringBuilder sb = new StringBuilder("Scenes now:");
+            int n = UnityEngine.SceneManagement.SceneManager.sceneCount;
+            for (int i = 0; i < n; i++)
+            {
+                UnityEngine.SceneManagement.Scene sc = UnityEngine.SceneManagement.SceneManager.GetSceneAt(i);
+                sb.Append(" '").Append(DebugName(sc)).Append("'");
+                if (!sc.isLoaded) sb.Append(" (still loading)");
+            }
+            string act = DebugName(UnityEngine.SceneManagement.SceneManager.GetActiveScene());
+            dbgScene = act;
+            sb.Append(string.Format(CultureInfo.InvariantCulture, ". Active scene '{0}'. Game time {1:0.0} s, frame {2}, time scale {3:0.##}, window in focus: {4}.",
+                act, Time.realtimeSinceStartup, Time.frameCount, Time.timeScale, Application.isFocused ? "yes" : "no"));
+            return sb.ToString();
+        }
+
+        private void DebugSceneLoaded(UnityEngine.SceneManagement.Scene s, UnityEngine.SceneManagement.LoadSceneMode mode)
+        {
+            try
+            {
+                System.Threading.Interlocked.Exchange(ref dbgEventAt, dbgClock.ElapsedMilliseconds);
+                dbgWatchOn = true;
+                Logger.LogInfo("Scene: '" + DebugName(s) + "' was loaded (" + mode + "). " + DebugScenes());
+            }
+            catch (Exception ex) { LogOnce("Scene notes", ex); }
+        }
+
+        private void DebugSceneUnloaded(UnityEngine.SceneManagement.Scene s)
+        {
+            try
+            {
+                System.Threading.Interlocked.Exchange(ref dbgEventAt, dbgClock.ElapsedMilliseconds);
+                dbgWatchOn = true;
+                Logger.LogInfo("Scene: '" + DebugName(s) + "' was unloaded. " + DebugScenes());
+            }
+            catch (Exception ex) { LogOnce("Scene notes", ex); }
+        }
+
+        private void DebugSceneActive(UnityEngine.SceneManagement.Scene oldScene, UnityEngine.SceneManagement.Scene newScene)
+        {
+            try
+            {
+                System.Threading.Interlocked.Exchange(ref dbgEventAt, dbgClock.ElapsedMilliseconds);
+                dbgWatchOn = true;
+                Logger.LogInfo("Scene: the active scene changed from '" + DebugName(oldScene) + "' to '" + DebugName(newScene) + "'.");
+            }
+            catch (Exception ex) { LogOnce("Scene notes", ex); }
+        }
+
+        // the first thing in Update: tell the watch thread that the main thread is running, and say "Alive" now and then while the mod is switched off
+        private void DebugTick()
+        {
+            try
+            {
+                if (dbgClock == null) return;
+                long ms = dbgClock.ElapsedMilliseconds;
+                System.Threading.Interlocked.Exchange(ref dbgTickAt, ms);
+                dbgFrame = Time.frameCount;
+                DebugFlushUnity();
+                bool held = ModHeld;
+                bool near = ms - System.Threading.Interlocked.Read(ref dbgEventAt) < 120000L;
+                bool still = near && Time.timeScale < 0.01f;
+                dbgHeld = held;
+                dbgWatchOn = held || near;
+                if (!held && !still)
+                {
+                    dbgBeats = 0;
+                    return;
+                }
+                float now = Time.unscaledTime;
+                float every = dbgBeats < 12 ? 5f : 30f;
+                if (now - dbgBeatAt < every || dbgBeats >= 40) return;
+                dbgBeatAt = now;
+                dbgBeats++;
+                Logger.LogInfo(string.Format(CultureInfo.InvariantCulture, "Alive: the game still runs ({0}; the last scene change was {1:0} s ago). {2}",
+                    held ? "the mod is switched off" : "time stands still", now - sceneChangedAt, DebugScenes()) + " Roots:" + SceneRootsInfo());
+            }
+            catch (Exception ex) { LogOnce("Scene notes", ex); }
+        }
+
+        // runs on a thread of its own once a second; it must not use Unity
+        private void DebugWatch(object state)
+        {
+            if (System.Threading.Interlocked.CompareExchange(ref dbgBusy, 1, 0) != 0) return;
+            try
+            {
+                if (dbgClock == null) return;
+                long now = dbgClock.ElapsedMilliseconds;
+                long age = now - System.Threading.Interlocked.Read(ref dbgTickAt);
+                if (dbgWatchOn && age >= 3000L)
+                {
+                    if (!dbgStuck)
+                    {
+                        dbgStuck = true;
+                        dbgStuckLogAt = 0L;
+                        dbgWatchLines = 0;
+                    }
+                    if (now - dbgStuckLogAt >= 5000L && dbgWatchLines < 40)
+                    {
+                        dbgStuckLogAt = now;
+                        dbgWatchLines++;
+                        Logger.LogInfo("Watch: the game's main thread has not run for " + (age / 1000L) + " s (last frame " + dbgFrame + ", last scene '" + dbgScene +
+                                       "', the mod was " + (dbgHeld ? "switched off" : "on") + ").");
+                    }
+                }
+                else if (dbgStuck && age < 3000L)
+                {
+                    dbgStuck = false;
+                    Logger.LogInfo("Watch: the main thread runs again (frame " + dbgFrame + ").");
+                }
+            }
+            catch (Exception) { }
+            finally { System.Threading.Interlocked.Exchange(ref dbgBusy, 0); }
+        }
+
+        // ---------------------------------------------------------------- 0.11.0: updates
+        // The mod only READS: one request to GitHub for the latest release. It uses the tag as the version number and the release notes as text.
+        // It never opens a link from the answer (the download page is fixed here) and never downloads or installs anything.
+        private const string UpdateRepo = "Alucarxd85/SkaterXL-StatsMenu";
+        private const string UpdatePage = "https://github.com/" + UpdateRepo + "/releases/latest";
+        private const string UpdateApi = "https://api.github.com/repos/" + UpdateRepo + "/releases/latest";
+
+        // what is new in the recent versions, in plain words (the newest first); older ones are on the download page
+        private const string UpdateChangelog =
+            "0.12.16: New menu pages: Good to know and About. The Time of day note says what to do if the light looks blocky.\n" +
+            "0.12.15: New starting settings for new installs. The \"Steeze / Style\" menu is now called \"Feet and legs\".\n" +
+            "0.12.14: New slider on the Flip settings page: Board forward flip.\n" +
+            "0.12.13: Sweaters, hoodies and long sleeves fit better.\n" +
+            "Older versions: see the download page.";
+
+        private enum UpState { NotChecked, Checking, Newest, Available, Failed }
+        private ConfigEntry<bool> updateCheckCfg;
+        private Category updCat;
+        private UpState updState = UpState.NotChecked;
+        private string updLatest = "";                      // the newest version (the tag without the v)
+        private string updNotes = "";                       // its release notes, cleaned up
+        private string updMsg = "";                         // the message at the bottom of the Updates page
+        private float updNextCheck;
+
+        private string UpdateStatusText()
+        {
+            string me = StatsMenuInfo.Version;
+            switch (updState)
+            {
+                case UpState.Checking: return "Checking for updates...";
+                case UpState.Newest: return "You have version " + me + ". This is the newest version.";
+                case UpState.Available: return "You have version " + me + ". The newest version is " + updLatest + ".";
+                case UpState.Failed: return "You have version " + me + ". Could not check for updates right now.";
+                default:
+                    return updateCheckCfg.Value ? "You have version " + me + ". Not checked yet."
+                                                : "You have version " + me + ". Checking for updates is off.";
+            }
+        }
+
+        private void StartUpdateCheck()
+        {
+            try
+            {
+                if (updateCheckCfg != null && updateCheckCfg.Value) StartCoroutine(UpdateRoutine(10f));
+            }
+            catch (Exception ex) { LogOnce("Update check start", ex); }
+        }
+
+        private void UpdateRowClick()
+        {
+            if (updState == UpState.Available) UpdateOpenPage();
+            else UpdateCheckNow();
+        }
+
+        private void UpdateCheckNow()
+        {
+            if (updState == UpState.Checking) return;
+            if (Time.unscaledTime < updNextCheck) { updMsg = "Please wait a moment before you check again."; return; }
+            updMsg = "";
+            StartCoroutine(UpdateRoutine(0f));
+        }
+
+        private void ToggleUpdateCheck()
+        {
+            updateCheckCfg.Value = !updateCheckCfg.Value;
+            if (updateCheckCfg.Value) UpdateCheckNow();
+            else
+            {
+                updMsg = "The game will not check for updates when it starts.";
+                if (updState != UpState.Checking) updState = UpState.NotChecked;
+            }
+        }
+
+        // Opens the release page (a fixed link) in the browser and also copies it, in case the browser does not open (it may not under Proton).
+        private void UpdateOpenPage()
+        {
+            try { GUIUtility.systemCopyBuffer = UpdatePage; }
+            catch (Exception ex) { LogOnce("Update copy link", ex); }
+            try { Application.OpenURL(UpdatePage); }
+            catch (Exception ex) { LogOnce("Update open page", ex); }
+            updMsg = "Opening the download page. The link is copied too, to paste into your browser.";
+            Logger.LogInfo("Updates: opened " + UpdatePage);
+        }
+
+        private IEnumerator UpdateRoutine(float delay)
+        {
+            if (delay > 0f) yield return new WaitForSecondsRealtime(delay);
+            if (updState == UpState.Checking) yield break;
+            updState = UpState.Checking;
+            updNextCheck = Time.unscaledTime + 20f;
+
+            Type tReq = null;
+            object req = null;
+            AsyncOperation op = null;
+            string problem = null;
+            try
+            {
+                tReq = FindType("UnityEngine.Networking.UnityWebRequest");
+                if (tReq == null) throw new InvalidOperationException("UnityWebRequest was not found in this game");
+                req = tReq.GetMethod("Get", new Type[] { typeof(string) }).Invoke(null, new object[] { UpdateApi });
+                System.Reflection.MethodInfo setHeader = tReq.GetMethod("SetRequestHeader");
+                setHeader.Invoke(req, new object[] { "User-Agent", "SkaterXL-StatsMenu/" + StatsMenuInfo.Version });
+                setHeader.Invoke(req, new object[] { "Accept", "application/vnd.github+json" });
+                SetM(req, "timeout", 15);
+                op = tReq.GetMethod("SendWebRequest").Invoke(req, null) as AsyncOperation;
+                if (op == null) throw new InvalidOperationException("SendWebRequest gave nothing back");
+            }
+            catch (Exception ex)
+            {
+                Exception inner = ex.InnerException ?? ex;
+                problem = inner.GetType().Name + ": " + inner.Message;
+            }
+
+            if (op != null) yield return op;
+
+            try
+            {
+                if (problem == null)
+                {
+                    bool netErr = GetM(req, "isNetworkError") is bool && (bool)GetM(req, "isNetworkError");
+                    bool httpErr = GetM(req, "isHttpError") is bool && (bool)GetM(req, "isHttpError");
+                    object code = GetM(req, "responseCode");
+                    object handler = GetM(req, "downloadHandler");
+                    string text = handler != null ? GetM(handler, "text") as string : null;
+                    if (netErr || httpErr) problem = "no answer (" + (GetM(req, "error") ?? "?") + ", HTTP " + (code ?? "?") + ")";
+                    else if (string.IsNullOrEmpty(text) || text.Length > 200000) problem = "the answer was empty or too big";
+                    else
+                    {
+                        string tag = JsonString(text, "tag_name");
+                        string latest = CleanVersion(tag);
+                        if (latest.Length == 0) problem = "the answer had no usable version";
+                        else
+                        {
+                            updLatest = latest;
+                            updNotes = CleanNotes(JsonString(text, "body"));
+                            updState = VersionNewer(latest, StatsMenuInfo.Version) ? UpState.Available : UpState.Newest;
+                            Logger.LogInfo("Updates: the newest version is " + latest + ", you have " + StatsMenuInfo.Version + " (" + updState + ").");
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Exception inner = ex.InnerException ?? ex;
+                problem = inner.GetType().Name + ": " + inner.Message;
+            }
+            try
+            {
+                IDisposable d = req as IDisposable;
+                if (d != null) d.Dispose();
+            }
+            catch (Exception) { }
+
+            if (problem != null)
+            {
+                updState = UpState.Failed;
+                Logger.LogInfo("Updates: could not check (" + problem + ").");
+            }
+        }
+
+        // the value of a string key in the JSON text of GitHub's answer (null when there is none)
+        private static string JsonString(string json, string key)
+        {
+            string pat = "\"" + key + "\"";
+            int i = json.IndexOf(pat, StringComparison.Ordinal);
+            while (i >= 0)
+            {
+                int j = i + pat.Length;
+                while (j < json.Length && char.IsWhiteSpace(json[j])) j++;
+                if (j < json.Length && json[j] == ':')
+                {
+                    j++;
+                    while (j < json.Length && char.IsWhiteSpace(json[j])) j++;
+                    if (j >= json.Length || json[j] != '"') return null;
+                    j++;
+                    System.Text.StringBuilder sb = new System.Text.StringBuilder();
+                    while (j < json.Length && json[j] != '"')
+                    {
+                        char c = json[j];
+                        if (c == '\\' && j + 1 < json.Length)
+                        {
+                            j++;
+                            char n = json[j];
+                            if (n == 'n') sb.Append('\n');
+                            else if (n == 'r') { }
+                            else if (n == 't') sb.Append(' ');
+                            else if (n == 'u' && j + 4 < json.Length)
+                            {
+                                int cp;
+                                if (int.TryParse(json.Substring(j + 1, 4), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out cp)) sb.Append((char)cp);
+                                j += 4;
+                            }
+                            else sb.Append(n);                  // \" \\ \/
+                        }
+                        else sb.Append(c);
+                        j++;
+                    }
+                    return sb.ToString();
+                }
+                i = json.IndexOf(pat, i + 1, StringComparison.Ordinal);
+            }
+            return null;
+        }
+
+        // "v0.11.1" -> "0.11.1"; empty when it does not look like a version
+        private static string CleanVersion(string tag)
+        {
+            if (string.IsNullOrEmpty(tag)) return "";
+            tag = tag.Trim();
+            if (tag.Length > 0 && (tag[0] == 'v' || tag[0] == 'V')) tag = tag.Substring(1);
+            if (tag.Length == 0 || tag.Length > 20 || !char.IsDigit(tag[0])) return "";
+            foreach (char c in tag)
+                if (!(char.IsDigit(c) || c == '.' || c == '-' || c == '_' || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'))) return "";
+            return tag;
+        }
+
+        private static int[] VersionParts(string v)
+        {
+            int[] n = new int[4];
+            string[] parts = v.Split('.');
+            for (int i = 0; i < 4 && i < parts.Length; i++)
+            {
+                int val = 0;
+                for (int k = 0; k < parts[i].Length && k < 6 && char.IsDigit(parts[i][k]); k++) val = val * 10 + (parts[i][k] - '0');
+                n[i] = val;
+            }
+            return n;
+        }
+
+        private static bool VersionNewer(string a, string b)
+        {
+            int[] x = VersionParts(a), y = VersionParts(b);
+            for (int i = 0; i < 4; i++)
+                if (x[i] != y[i]) return x[i] > y[i];
+            return false;
+        }
+
+        // The release notes as a few short plain lines: markdown marks and anything that is not plain text are dropped, hash lines are left out.
+        private static string CleanNotes(string raw)
+        {
+            if (string.IsNullOrEmpty(raw)) return "";
+            System.Text.StringBuilder sb = new System.Text.StringBuilder();
+            int lines = 0;
+            foreach (string l0 in raw.Replace("\r", "").Split('\n'))
+            {
+                string l = l0.Trim().TrimStart('#', '>', ' ').Replace("**", "").Replace("__", "").Replace("`", "");
+                if (l.StartsWith("* ")) l = "- " + l.Substring(2);
+                string low = l.ToLowerInvariant();
+                if (low.Contains("sha-256") || low.Contains("sha256")) continue;
+                System.Text.StringBuilder one = new System.Text.StringBuilder();
+                foreach (char c in l)
+                {
+                    if (c >= ' ' && c <= '~') one.Append(c);
+                    else if (c == '‘' || c == '’') one.Append('\'');
+                    else if (c == '“' || c == '”') one.Append('"');
+                    else if (c == '–' || c == '—') one.Append('-');
+                }
+                l = one.ToString().Trim();
+                if (l.Length == 0) continue;
+                if (l.Length > 140) l = l.Substring(0, 137) + "...";
+                if (sb.Length > 0) sb.Append('\n');
+                sb.Append(l);
+                if (++lines >= 12) break;
+            }
+            string s = sb.ToString();
+            return s.Length > 900 ? s.Substring(0, 897) + "..." : s;
+        }
+
         // ---------------------------------------------------------------- 0.10.0: camera
         // The game's camera is a rig: a pivot (CameraController.cameraRigidbody) that follows the skater, with the camera as its child
         // (CameraController.actualCamera). The game reads the camera's local position and rotation into its data and writes them back every
@@ -8260,8 +9949,7 @@ namespace SkaterXLStatsMenu
             {
                 if (camLight != null)
                 {
-                    camLight.gameObject.SetActive(false);
-                    UnityEngine.Object.Destroy(camLight.gameObject);
+                    ModDestroy(camLight.gameObject);        // 0.11.3: hidden now, destroyed when the game allows it
                 }
             }
             catch (Exception ex) { LogOnce("Camera light drop", ex); }
@@ -8396,7 +10084,7 @@ namespace SkaterXLStatsMenu
         }
 
         private void OnDisable() { ReleaseInput(); CamCleanup(); }
-        private void OnDestroy() { ReleaseInput(); CamCleanup(); }
+        private void OnDestroy() { ReleaseInput(); CamCleanup(); DebugStop(); }
 
         // The name of a save slot is typed here (the menu's own text field, so it looks the same with any font): characters, Backspace, Delete,
         // the arrow keys, Home and End; Return or Escape ends it, and so does a click anywhere outside the field.
@@ -8560,6 +10248,26 @@ namespace SkaterXLStatsMenu
                 return;
             }
 
+            // 0.11.0: the version, small and grey, in the lower left corner (with a blue UPDATE AVAILABLE next to it when there is one)
+            {
+                string vtxt = "VERSION " + StatsMenuInfo.Version;
+                float vy = vh - 22f;
+                float vw1 = TextW(stVersion, vtxt);
+                bool upd = updState == UpState.Available;
+                if (e.type == EventType.Repaint)
+                {
+                    Txt(new Rect(panel.x + Pad, vy, vw1 + 8f, 20f), vtxt, stVersion);
+                    if (upd) Txt(new Rect(panel.x + Pad + vw1 + 14f, vy, 240f, 20f), "UPDATE AVAILABLE", stVersionBlue);
+                }
+                if (upd && e.type == EventType.MouseDown && e.button == 0 && updCat != null &&
+                    new Rect(panel.x + Pad, vy - 2f, vw1 + 14f + TextW(stVersionBlue, "UPDATE AVAILABLE") + 8f, 24f).Contains(e.mousePosition))
+                {
+                    int ui = categories.IndexOf(updCat);
+                    if (ui >= 0) { current = ui; scroll = 0f; }
+                    e.Use();
+                }
+            }
+
             if (gc == null)
             {
                 if (e.type == EventType.Repaint)
@@ -8578,7 +10286,9 @@ namespace SkaterXLStatsMenu
             for (int i = 0; i < categories.Count; i++)
             {
                 Rect r = new Rect(panel.x, y, panel.width, RowH);
-                if (DoRow(r, categories[i].Title.ToUpperInvariant()))
+                string rowText = categories[i].Title.ToUpperInvariant();
+                if (categories[i] == updCat && updState == UpState.Available) rowText += ": UPDATE AVAILABLE";
+                if (DoRow(r, rowText))
                 {
                     current = i;
                     scroll = 0f;
@@ -8814,7 +10524,8 @@ namespace SkaterXLStatsMenu
                 float avail = r.width - 2f * Pad;
                 GUIStyle fit = rowSteps != null ? FitStyle(rowSteps, text, avail) : stRow;
                 Rect tr = new Rect(r.x + Pad, r.y, r.width - Pad, r.height);
-                string state = text.EndsWith(": ON") ? "ON" : (text.EndsWith(": OFF") ? "OFF" : (text.EndsWith("(ON)") ? "(ON)" : null));
+                string state = text.EndsWith(": ON") ? "ON" : (text.EndsWith(": OFF") ? "OFF" : (text.EndsWith("(ON)") ? "(ON)" :
+                    (text.EndsWith(": UPDATE AVAILABLE") ? "UPDATE AVAILABLE" : null)));
                 fit.normal.textColor = hover ? Color.white : Ink;
                 if (state == null) Txt(tr, text, fit);
                 else

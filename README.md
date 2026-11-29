@@ -1,20 +1,30 @@
 # Skater XL Stats Menu
 
+## About
+
 A mod for **Skater XL**. It adds a menu on the right side of the screen. With it you can change how the game feels, light the skater with a camera light, and make clothes and hair move.
 
 This is a fan-made mod. It is not made by the Skater XL developers.
 
-**Version 0.10.5. Tested on the Skater XL beta, version 1.2.7.8**, on Linux with Proton. It should also work on Windows, but nobody has tested that yet. If something does not work on another version of the game, please tell us.
+> [!IMPORTANT]
+> **Version 0.12.16. Tested on the Skater XL beta, version 1.2.7.8**, on Linux with Proton. It should also work on Windows, but I haven't tested that yet.
+
+### Credits
+
+- **[BepInEx](https://github.com/BepInEx/BepInEx)**: the free modding tool that this mod runs on. Get it here: <https://github.com/BepInEx/BepInEx/releases>. Thank you to the BepInEx team.
+- Mod creator: **Alucardx85** (<https://github.com/Alucarxd85/SkaterXL-StatsMenu>)
+- **Bebas Neue**: the font of the menu. Copyright 2019 The Bebas Neue Project Authors (<https://github.com/dharmatype/Bebas-Neue>). Its licence is at the bottom of this page.
 
 ## What it does
 
 - **Sliders for the game's settings:** gravity, pump, push, pop, flip, grinds and trucks. A slider means "times the normal value". **1.00x is normal.** Flips and body spin can go faster than the game allows.
 - **Presets:** save your settings so they come back every time you start the game. **Recommended settings** loads the settings of the person who made the mod. There are also four slots with names you type.
 - **Straight pop off grinds:** stops the sideways kick when you ollie out of a grind.
-- **Steeze / Style:** where your feet stand and how your legs look in tricks.
+- **Feet and legs:** where your feet stand and how your legs look in tricks.
 - **Time of day:** morning, noon, afternoon, evening or night. Night adds a moon and lights. *(Experimental.)*
 - **Camera:** move the camera up, down, left and right, zoom in and out, and turn on a **camera light**. The light shines the way the camera looks, like someone filming you from behind with a flashlight, so the skater is lit from the back. It only shines at night.
-- **Animation:** clothes, hair and dreadlocks move a little while you skate. *(Experimental.)*
+- **Animation:** the clothes, hair and dreadlocks of your skater move a little while you skate. The clothes of the pro skaters and of the female skater stay still (see *Good to know*). *(Experimental.)*
+- **Updates:** the menu shows your version in the lower left corner and tells you when a new version is out (a blue **UPDATE AVAILABLE**). It never installs anything by itself. You download the new version yourself.
 
 ## What you need first
 
@@ -22,8 +32,8 @@ The mod needs **BepInEx 5**. BepInEx is a free tool that lets Skater XL load mod
 
 Then you add the mod itself:
 
-- **Linux:** you build the mod from the source code. One small script (`install.sh`) can do it all for you, including installing Mono if it is missing.
-- **Windows:** you copy the ready-made file, `SkaterXLStatsMenu.dll`, into the game.
+- **Linux:** you build the mod from the source code. One small script (`install.sh`) can do it all for you, including installing Mono if it is missing. The script puts the mod file, `SkaterXLStatsMenu.dll`, in the right place for you: the `BepInEx/plugins` folder inside the game folder.
+- **Windows:** you copy the ready-made file, `SkaterXLStatsMenu.dll`, into the `BepInEx/plugins` folder inside the game folder.
 
 ---
 
@@ -35,6 +45,8 @@ These steps were written on CachyOS (Arch Linux). On Linux, Steam runs Skater XL
 
 **Step 1. Open the game folder.**
 In Steam, right-click **Skater XL**, click **Manage**, then **Browse local files**. This is the **game folder**. It has a file called `SkaterXL.exe`. Leave it open.
+
+![Steam: right-click the game, Manage, Browse local files](images/browse-local-files.png)
 
 Usually it is here:
 
@@ -49,35 +61,36 @@ Go to the BepInEx download page: <https://github.com/BepInEx/BepInEx/releases>. 
 
 Under **Assets**, download **`BepInEx_win_x64_5.4.23.x.zip`**. The last numbers can be different. The important part is `win_x64`.
 
-**Step 3. Unzip it into the game folder.**
-Everything inside the zip must go **straight into the game folder**. Next to `SkaterXL.exe` you must now see:
+**Step 3. Put BepInEx in the game folder.**
+
+1. Open your **Downloads** folder. Right-click the zip file and click **Extract here**. (The name can be a little different in your file manager. If it makes a new folder, that is fine.)
+2. Open what you just extracted. Select everything (**Ctrl + A**) and copy it (**Ctrl + C**).
+3. Go to the game folder from Step 1 and paste (**Ctrl + V**). You can also drag and drop.
+
+Everything must go **straight into the game folder**, next to `SkaterXL.exe`. You must now see:
 
 - `winhttp.dll`
 - `doorstop_config.ini`
 - a folder called `BepInEx`
 
-Use your file manager ("Extract to...") or this command (change the file name to the one you downloaded):
+If you only see one folder named like the zip file (`BepInEx_win_x64_...`), you went one folder too deep. Open it and move everything inside up into the game folder.
 
-```bash
-unzip ~/Downloads/BepInEx_win_x64_5.4.23.5.zip -d "$HOME/.local/share/Steam/steamapps/common/Skater XL"
-```
-
-If it says `unzip: command not found`, type `sudo pacman -S unzip` and try again.
-
-**Step 4. Tell Steam to start BepInEx.**
-In Steam, right-click **Skater XL**, click **Properties**, and stay on the **General** tab. Copy this line into the **Launch Options** box exactly as it is:
-
-```
-WINEDLLOVERRIDES="winhttp=n,b" %command%
-```
-
-Without this line, the game does not load any mods.
+> [!IMPORTANT]
+> **Step 4. Tell Steam to start BepInEx.**
+> In Steam, right-click **Skater XL**, click **Properties**, and stay on the **General** tab. Copy this line into the **Launch Options** box exactly as it is:
+>
+> ```
+> WINEDLLOVERRIDES="winhttp=n,b" %command%
+> ```
+>
+> Without this line, the game does not load any mods.
 
 **Step 5. Start the game once, then close it.**
-BepInEx makes its folders the first time the game starts. Then the game folder should have:
+You must do this once. BepInEx does not make its folders by itself when you copy the files. It makes them the first time the game starts. After you close the game, the game folder should have:
 
 - `BepInEx/core/BepInEx.dll`
 - `BepInEx/config/`
+- `BepInEx/plugins/`
 - `BepInEx/LogOutput.log`
 
 If you see them, BepInEx works.
@@ -107,13 +120,14 @@ The script does everything for you:
 
 1. It finds your game and checks that BepInEx is installed (Part 1).
 2. It checks if Mono is installed. If it is, it does nothing. If it is not, it installs Mono for you. It works with `pacman` (Arch, CachyOS), `apt` (Debian, Ubuntu), `dnf` (Fedora) and `zypper` (openSUSE), and it asks for your password.
-3. It builds the mod and copies it into the game.
+3. It builds the mod and puts `SkaterXLStatsMenu.dll` in the `BepInEx/plugins` folder inside the game folder. You do not need to copy anything yourself.
 
 When it works, the last lines look like this:
 
 ```
 Built against the game's own .NET libraries.
 Installed: /home/YOUR-NAME/.local/share/Steam/steamapps/common/Skater XL/BepInEx/plugins/SkaterXLStatsMenu.dll
+SHA-256 of the mod file: 0123abcd...
 
 == Done. Start the game and press F9 to open the menu (on a laptop: Fn + F9).
 ```
@@ -135,7 +149,8 @@ Mono has the program (`mcs`) that turns the source code into the mod file. Type:
 sudo pacman -S mono
 ```
 
-On Debian or Ubuntu, type `sudo apt install mono-mcs` instead.
+> [!IMPORTANT]
+> On Debian or Ubuntu, type `sudo apt install mono-mcs` instead.
 
 **Step 2. Check that Mono works.**
 
@@ -156,13 +171,14 @@ chmod +x build.sh
 
 - `cd ~/Downloads` goes to the folder with your files.
 - `chmod +x build.sh` lets the script run. You only need this the first time.
-- `./build.sh` builds the mod and copies it into the game for you.
+- `./build.sh` builds the mod and puts `SkaterXLStatsMenu.dll` in the `BepInEx/plugins` folder inside the game folder for you.
 
-When it works, the last two lines look like this:
+When it works, the last lines look like this (the last one is a "fingerprint" of the file; you can ignore it):
 
 ```
 Built against the game's own .NET libraries.
 Installed: /home/YOUR-NAME/.local/share/Steam/steamapps/common/Skater XL/BepInEx/plugins/SkaterXLStatsMenu.dll
+SHA-256 of the mod file: 0123abcd...
 ```
 
 If your game is **not** in the normal Steam folder, tell the script where it is:
@@ -175,7 +191,16 @@ GAME="/path/to/Skater XL" ./build.sh
 
 ### To update later
 
-Put the new `StatsMenu.cs` in the same folder and run `bash install.sh` (or `./build.sh`) again. It replaces the old mod.
+1. Download the new `StatsMenu.cs`. (On this page, click the green **Code** button, then **Download ZIP**, and unzip it.)
+2. Put it in the folder where you keep `build.sh` and `install.sh`. If you followed this guide, that is your **Downloads** folder (`~/Downloads`). It is **not** the game folder. When your file manager asks, replace the old `StatsMenu.cs`.
+3. Open a terminal and type:
+
+```bash
+cd ~/Downloads
+bash install.sh
+```
+
+You can type `./build.sh` instead of `bash install.sh`. It builds the new version and replaces the old mod in the game folder for you.
 
 ## If something goes wrong (Linux)
 
@@ -203,6 +228,8 @@ You do not need a terminal on Windows. You only copy the ready-made file.
 **Step 1. Open the game folder.**
 In Steam, right-click **Skater XL**, click **Manage**, then **Browse local files**. A File Explorer window opens. This is the **game folder**. It has a file called `SkaterXL.exe`. Leave it open.
 
+![Steam: right-click the game, Manage, Browse local files](images/browse-local-files.png)
+
 Usually it is here: `C:\Program Files (x86)\Steam\steamapps\common\Skater XL`
 
 **Step 2. Download BepInEx.**
@@ -217,8 +244,10 @@ Open your **Downloads** folder and double-click the zip file. Press **Ctrl + A**
 
 If you see one folder named like the zip file (`BepInEx_win_x64_...`) instead, you went one folder too deep. Open it and move everything inside up into the game folder.
 
+**You do not need a Launch Option on Windows.** BepInEx starts by itself, because the game loads `winhttp.dll` on its own. (The `WINEDLLOVERRIDES` line in the Linux steps is only for Linux. Proton ignores `winhttp.dll` unless you tell it not to.)
+
 **Step 4. Start the game once, then close it.**
-BepInEx makes its folders the first time the game starts. Then the `BepInEx` folder has a `config` folder and a file called `LogOutput.log`. If you see them, BepInEx works.
+You must do this once. BepInEx does not make its folders by itself when you copy the files. It makes them the first time the game starts. After you close the game, the `BepInEx` folder has a `config` folder, a `plugins` folder and a file called `LogOutput.log`. If you see them, BepInEx works.
 
 ## Part 2: Add the mod
 
@@ -227,7 +256,18 @@ BepInEx makes its folders the first time the game starts. Then the `BepInEx` fol
 3. Drag `SkaterXLStatsMenu.dll` into the `plugins` folder.
 4. Start the game and press **F9** to open the menu. (On a laptop, hold **Fn** and press **F9**.)
 
-Nobody has tested the Windows steps yet. If a step does not match what you see, please open an issue and tell us which step it was.
+### To update later
+
+When a new version is out (the menu shows a blue **UPDATE AVAILABLE**), replace the old file with the new one:
+
+1. Close the game.
+2. Go to the [Releases](../../releases) page and download the new `SkaterXLStatsMenu.dll`.
+3. Drag it into the `BepInEx/plugins` folder in the game folder. When Windows asks, click **Replace the file in the destination**.
+4. Start the game.
+
+Keep only one `SkaterXLStatsMenu.dll` in the `plugins` folder. If you want to keep the old one, move it out of the folder first (for example to your Desktop).
+
+I haven't tested the Windows steps yet. If a step does not match what you see, please open an issue and tell us which step it was.
 
 ---
 
@@ -243,7 +283,7 @@ Press **F9** to open the menu. Press it again, or click the blue **X**, to close
 **Presets page**
 
 - **Save as default:** your settings come back every time you start the game. They are saved in `BepInEx/config/skaterxl-statsmenu.cfg`.
-- **Recommended settings:** press **Load** to use the settings of the person who made the mod. Press **Save as default** to keep them. A fresh install starts with these settings (for example gravity 1.54x, flip speed 1.6x, body spin speed 5x). You can press **Load** again at any time to get them back.
+- **Recommended settings:** press **Load** to use the settings of the person who made the mod. Press **Save as default** to keep them. A fresh install starts with these settings (for example gravity 1.54x, flip speed 1.6x, body spin speed 5x, and the camera light on). You can press **Load** again at any time to get them back.
 - **Reverse to Vanilla:** the game goes back to normal at once. Every slider goes to 1.00x and everything this mod adds is off. Click it again to get your settings back. It is not saved, so the game always starts with it OFF.
 - **Save your presets:** four rows. Each row has a name box, a **Save** button and a **Load** button. Click the box, type a name (up to 24 letters) and press **Enter**. **Save** keeps your sliders in that row. **Load** puts them back. **Load** is grey while the row is empty. While you type, the game's keys are paused.
 
@@ -251,7 +291,14 @@ Press **F9** to open the menu. Press it again, or click the blue **X**, to close
 
 - The middle of each move or zoom slider is the game's own camera.
 - **Keep looking at the skater:** when you move the camera, it turns to keep the skater in view.
-- **Camera light:** use the switch and the **Camera light brightness** slider (0 to 200 %, where 100 % is normal). Above 200 % the light looks blocky, so the slider stops there. The light only shines at **night**. For any other time of day it switches off by itself, and it comes back when you pick **Night** again.
+- **Camera light:** use the switch and the **Camera light brightness** slider (0 to 200 %, where 100 % is normal). Above 200 % the light looks blocky, so the slider stops there. The light is on when you first install the mod, and it only shines at **night**. For any other time of day it switches off by itself, and it comes back when you pick **Night** again.
+
+**Updates page**
+
+- Your version is always shown in the lower left corner of the menu. When a newer version is out, a blue **UPDATE AVAILABLE** shows there too, and next to **Updates** in the list.
+- **Check for updates** asks GitHub again. **Open the download page** opens the page in your browser (and copies the link, in case the browser does not open). The page also shows what is new.
+- **Check at game start:** the mod asks GitHub for the newest version number about 10 seconds after the game starts. It only reads the version number and the release notes. It never downloads or installs anything. Like any website, GitHub can see your internet address. Set this to **OFF** to stop all update checks.
+- It only works when the project is public and has a release.
 
 # The menu font
 
@@ -259,18 +306,16 @@ The menu uses the **Bebas Neue** font. The letters are built into the mod, so yo
 
 # Good to know
 
-- **Clothes, hair and time of day are experimental.** Some custom clothes may look strange. If something looks wrong, open the Animation page and turn **Clothing physics** off, or pick **Default (game)** in Time of day.
-- **Time of day:** light that is already built into a map cannot be changed while the game runs. So night is made by darkening the sun, sky and light, and adding lights. It may need the night sliders to look right. If the light looks blocky, lower **Night light limit**. If lights far away stay dark, raise it.
-- **The mod only moves your own skater's clothes and hair.** It leaves the pictures in the gear editor alone.
-- **Edit skater menu, loading screens and pauses:** the mod takes its clothes and hair off the skater and switches itself off there. It comes back a few seconds after you return to the game. This stops the editor from crashing the game.
-- **Pro skaters** get moving clothes and hair too. Some pro skater clothes still go through the pants. This is still being worked on.
+- **Clothes, hair and time of day are experimental.** Some custom clothes may look strange. If something looks wrong, open the **Animation** page and turn **Clothing physics** off, or pick **Default (game)** in Time of day.
+- **Clothes can clip.** Every piece of clothing is made differently, and many were not made to move. So a shirt can go through the pants or the body, or look odd, mostly with custom or very loose clothes. If one piece looks bad, lower **Cloth looseness** on the **Animation** page, or turn **Clothing physics** off.
+- **The game can run slower on some maps.** Moving clothes cost speed, and some maps are heavy already. If the game stutters or the frame rate drops, open the **Animation** page and turn **Clothing physics** off. This helps the most. You can keep the hair on.
+- **Pro skaters and the female skater:** their clothes do not move. Their clothes sit too close to the body, and the pants poked through the shirt. **Brandon Westgate** and the custom male skater keep their moving clothes. There is no setting for this.
+- **Night is made by the mod.** The light of a map cannot be changed, so the mod darkens the day and adds lights. It can look different on each map. If the light looks blocky, lower **Night light limit**. If lights far away stay dark, raise it.
+- **Edit skater menu, loading screens and pauses:** the mod switches itself off there and comes back a few seconds later. This keeps the game from crashing.
+- **More settings are in a file.** `BepInEx/config/local.skaterxl.statsmenu.cfg` has extra settings, and each one has a short explanation. Close the game, open the file with any text editor, change a number and save. The game reads the file when it starts.
+- **A shorter version of these notes is in the menu.** Open **Good to know** in the list. There is also an **About** page.
 - **Short freezes:** if the game stops for a moment now and then, a newer Proton can help.
-
-# Credits
-
-- **[BepInEx](https://github.com/BepInEx/BepInEx)**: the free modding tool that this mod runs on. Get it here: <https://github.com/BepInEx/BepInEx/releases>. Thank you to the BepInEx team.
-- **Bebas Neue**: the font of the menu. Its licence is below.
-
+- **Check your download (optional):** the release page can show a SHA-256 "fingerprint" of `SkaterXLStatsMenu.dll`. To compare it, on Windows type `certutil -hashfile SkaterXLStatsMenu.dll SHA256` in a terminal in the folder with the file. On Linux type `sha256sum SkaterXLStatsMenu.dll`. The two must be the same.
 
 # Licence of the Bebas Neue font
 
