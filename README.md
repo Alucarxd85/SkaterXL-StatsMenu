@@ -7,7 +7,7 @@ A mod for **Skater XL**. It adds a menu on the right side of the screen. With it
 This is a fan-made mod. It is not made by the Skater XL developers.
 
 > [!IMPORTANT]
-> **Version 0.12.16. Tested on the Skater XL beta, version 1.2.7.8**, on Linux with Proton. It should also work on Windows, but I haven't tested that yet.
+> **Version 0.12.17. Tested on the Skater XL beta, version 1.2.7.8**, on Linux with Proton. It should also work on Windows, but I haven't tested that yet.
 
 ### Credits
 
@@ -21,7 +21,7 @@ This is a fan-made mod. It is not made by the Skater XL developers.
 - **Presets:** save your settings so they come back every time you start the game. **Recommended settings** loads the settings of the person who made the mod. There are also four slots with names you type.
 - **Straight pop off grinds:** stops the sideways kick when you ollie out of a grind.
 - **Feet and legs:** where your feet stand and how your legs look in tricks.
-- **Time of day:** morning, noon, afternoon, evening or night. Night adds a moon and lights. *(Experimental.)*
+- **Time of day:** morning, noon, afternoon, evening or night. Night adds a moon and lights. It goes back to **Default** when you load another map. *(Experimental.)*
 - **Camera:** move the camera up, down, left and right, zoom in and out, and turn on a **camera light**. The light shines the way the camera looks, like someone filming you from behind with a flashlight, so the skater is lit from the back. It only shines at night.
 - **Animation:** the clothes, hair and dreadlocks of your skater move a little while you skate. The clothes of the pro skaters and of the female skater stay still (see *Good to know*). *(Experimental.)*
 - **Updates:** the menu shows your version in the lower left corner and tells you when a new version is out (a blue **UPDATE AVAILABLE**). It never installs anything by itself. You download the new version yourself.
@@ -310,7 +310,8 @@ The menu uses the **Bebas Neue** font. The letters are built into the mod, so yo
 - **Clothes can clip.** Every piece of clothing is made differently, and many were not made to move. So a shirt can go through the pants or the body, or look odd, mostly with custom or very loose clothes. If one piece looks bad, lower **Cloth looseness** on the **Animation** page, or turn **Clothing physics** off.
 - **The game can run slower on some maps.** Moving clothes cost speed, and some maps are heavy already. If the game stutters or the frame rate drops, open the **Animation** page and turn **Clothing physics** off. This helps the most. You can keep the hair on.
 - **Pro skaters and the female skater:** their clothes do not move. Their clothes sit too close to the body, and the pants poked through the shirt. **Brandon Westgate** and the custom male skater keep their moving clothes. There is no setting for this.
-- **Night is made by the mod.** The light of a map cannot be changed, so the mod darkens the day and adds lights. It can look different on each map. If the light looks blocky, lower **Night light limit**. If lights far away stay dark, raise it.
+- **Night is made by the mod.** The light of a map cannot be changed, so the mod darkens the day and adds lights. It can look different on each map. **Some maps do not look good at night**, mostly maps that come with their own night version (some map makers make a day map and a night map). On those maps keep **Default**, or load the night map. If the light looks blocky, lower **Night light limit**. If lights far away stay dark, raise it.
+- **A new map starts with its own light.** When you load another map, the time of day goes back to **Default**. Pick a time again if you want one.
 - **Edit skater menu, loading screens and pauses:** the mod switches itself off there and comes back a few seconds later. This keeps the game from crashing.
 - **More settings are in a file.** `BepInEx/config/local.skaterxl.statsmenu.cfg` has extra settings, and each one has a short explanation. Close the game, open the file with any text editor, change a number and save. The game reads the file when it starts.
 - **A shorter version of these notes is in the menu.** Open **Good to know** in the list. There is also an **About** page.

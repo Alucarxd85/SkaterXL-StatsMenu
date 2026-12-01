@@ -1,4 +1,4 @@
-// Skater XL Stats Menu v0.12.16 - BepInEx 5 plugin.
+// Skater XL Stats Menu v0.12.17 - BepInEx 5 plugin.
 //
 // A right-side, two-level in-game menu (F9 key; Fn + F9 on laptops) that scales Skater XL's own gameplay settings live.
 // Main list -> pick a category -> a second page opens with the sliders. Blue X (top right) closes it.
@@ -6,6 +6,9 @@
 // Every slider is a MULTIPLIER on the value the game started with, so no knowledge of the game's units
 // is needed. 1.00x = stock. Right-click a slider to reset it. The tick mark on each slider is 1.00x.
 // "Save as default" (Presets) writes BepInEx/config/skaterxl-statsmenu.cfg, which is re-applied on launch.
+//
+// 0.12.17 (0.12.16 plus one behaviour): when another MAP is loaded the time of day goes back to Default (the map's own light) instead of putting the chosen time on the new map;
+//    new notes about maps that look wrong at night (maps that come with their own night version). NOT compiled, NOT tried yet.
 //
 // 0.12.16 (0.12.15 plus text only): the Time of day note says what to do when the light looks blocky; two new pages at the end of the main list, "Good to know" and "About"
 //    (notes only; they stay usable while Reverse to Vanilla is on). NOT compiled, NOT tried yet.
@@ -562,7 +565,7 @@ namespace SkaterXLStatsMenu
     // 0.11.0: the version in one place (the plugin attribute and the menu use it)
     public static class StatsMenuInfo
     {
-        public const string Version = "0.12.16";
+        public const string Version = "0.12.17";
     }
 
     // 0.10.0: runs after every other LateUpdate (execution order 32000), so the camera settings are put on the camera last.
@@ -1315,7 +1318,9 @@ namespace SkaterXLStatsMenu
             tdc.Items.Add(NoteItem(() =>
                 "Changes the light on the map. Default is the game's own light. Night adds a moon, lights at street lamps and " +
                 "under ceilings, and a few lights on building walls. It can look different on each map. " +
-                "If the light looks blocky, lower Night light limit. If lights far away stay dark, raise it."));
+                "If the light looks blocky, lower Night light limit. If lights far away stay dark, raise it. " +
+                "Some maps do not look good at night, mostly maps that come with their own night version. On those maps keep Default. " +
+                "When you load another map, the time goes back to Default."));
             tdc.Items.Add(ActionItem(() => "Default (game)" + TodMark(Tod.Default), () => SetTod(Tod.Default)));
             tdc.Items.Add(ActionItem(() => "Morning" + TodMark(Tod.Morning), () => SetTod(Tod.Morning)));
             tdc.Items.Add(ActionItem(() => "Noon" + TodMark(Tod.Noon), () => SetTod(Tod.Noon)));
@@ -1388,8 +1393,12 @@ namespace SkaterXLStatsMenu
                 "Brandon Westgate and the custom male skater keep their moving clothes."));
             goodCat.Items.Add(HeaderItem("Night"));
             goodCat.Items.Add(NoteItem(() =>
-                "Night is made by the mod, so it can look different on each map. If the light looks blocky, lower Night light limit. " +
-                "If lights far away stay dark, raise it."));
+                "Night is made by the mod, so it can look different on each map. Some maps do not look good at night, mostly maps that come with " +
+                "their own night version (some map makers make a day map and a night map). On those maps keep Default, or load the night map. " +
+                "If the light looks blocky, lower Night light limit. If lights far away stay dark, raise it."));
+            goodCat.Items.Add(HeaderItem("New map"));
+            goodCat.Items.Add(NoteItem(() =>
+                "When you load another map, the time of day goes back to Default, the light of that map. Pick a time again if you want one."));
             goodCat.Items.Add(HeaderItem("Pauses and menus"));
             goodCat.Items.Add(NoteItem(() =>
                 "In the Edit skater menu, on loading screens and in pauses, the mod switches itself off. It comes back a few seconds later. " +
@@ -2387,6 +2396,8 @@ namespace SkaterXLStatsMenu
         private int todLit;
         private bool todNightOn;                        // the night lights are on (kept across a re-apply)
         private int todGen;                             // counts map changes, so a scan of the old map can tell it is out of date
+        private string todMapName = "";                 // 0.12.17: the name of the active scene (the map) the time of day was last looked at on
+        private bool todMapNew;                         // 0.12.17: set by TodSceneChanged: true when the active scene has a NEW NAME (a real map change)
         private float nightBack = 1f;                   // slider: backdrop brightness (multiplier)
         private bool todDimDirty;
         private readonly List<TodDim> todDims = new List<TodDim>();
@@ -2957,6 +2968,9 @@ namespace SkaterXLStatsMenu
             bool sunGone = todSunHeld && todSun == null;
             if (key == todSceneKey && !sunGone) return false;
             bool first = todSceneKey.Length == 0;
+            string mapName = key.Substring(key.IndexOf(':') + 1);
+            todMapNew = !first && mapName != todMapName;
+            todMapName = mapName;
             todSceneKey = key;
             if (first) return false;
             // a different map: nothing from the old one is valid
@@ -2995,7 +3009,19 @@ namespace SkaterXLStatsMenu
                 {
                     try
                     {
-                        if (TodSceneChanged() && want != Tod.Default) { todRefresh = true; todRefreshAt = 0f; }
+                        if (TodSceneChanged())
+                        {
+                            // 0.12.17: another map: the time of day goes back to the map's own light (the overlay and the lights of the old map are
+                            // already gone). ApplyTod(Default) runs once below because todApplied is not Default yet.
+                            if (todMapNew && tod != Tod.Default)
+                            {
+                                Logger.LogInfo("Time of day: the map is now '" + todMapName + "', so the time of day went back to Default (it was " + tod + ").");
+                                tod = Tod.Default;
+                                want = Tod.Default;
+                                status = "";
+                            }
+                            if (want != Tod.Default) { todRefresh = true; todRefreshAt = 0f; }
+                        }
                     }
                     catch (Exception ex) { LogOnce("Time of day scene check", ex); }
                 }
@@ -9419,10 +9445,10 @@ namespace SkaterXLStatsMenu
 
         // what is new in the recent versions, in plain words (the newest first); older ones are on the download page
         private const string UpdateChangelog =
-            "0.12.16: New menu pages: Good to know and About. The Time of day note says what to do if the light looks blocky.\n" +
+            "0.12.17: When you load another map, the time of day goes back to Default. New notes about maps that look wrong at night.\n" +
+            "0.12.16: New menu pages: Good to know and About.\n" +
             "0.12.15: New starting settings for new installs. The \"Steeze / Style\" menu is now called \"Feet and legs\".\n" +
             "0.12.14: New slider on the Flip settings page: Board forward flip.\n" +
-            "0.12.13: Sweaters, hoodies and long sleeves fit better.\n" +
             "Older versions: see the download page.";
 
         private enum UpState { NotChecked, Checking, Newest, Available, Failed }
