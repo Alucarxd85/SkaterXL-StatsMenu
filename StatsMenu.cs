@@ -1,4 +1,4 @@
-// Skater XL Stats Menu v0.12.17 - BepInEx 5 plugin.
+// Skater XL Stats Menu v0.12.18 - BepInEx 5 plugin.
 //
 // A right-side, two-level in-game menu (F9 key; Fn + F9 on laptops) that scales Skater XL's own gameplay settings live.
 // Main list -> pick a category -> a second page opens with the sliders. Blue X (top right) closes it.
@@ -6,6 +6,9 @@
 // Every slider is a MULTIPLIER on the value the game started with, so no knowledge of the game's units
 // is needed. 1.00x = stock. Right-click a slider to reset it. The tick mark on each slider is 1.00x.
 // "Save as default" (Presets) writes BepInEx/config/skaterxl-statsmenu.cfg, which is re-applied on launch.
+//
+// 0.12.18 (0.12.17 plus a fix): the time of day goes back to Default as soon as the new map is loaded (no flash of Night, and the Default is the map's real light, not a dim one).
+//    NOT compiled, NOT tried yet.
 //
 // 0.12.17 (0.12.16 plus one behaviour): when another MAP is loaded the time of day goes back to Default (the map's own light) instead of putting the chosen time on the new map;
 //    new notes about maps that look wrong at night (maps that come with their own night version). NOT compiled, NOT tried yet.
@@ -565,7 +568,7 @@ namespace SkaterXLStatsMenu
     // 0.11.0: the version in one place (the plugin attribute and the menu use it)
     public static class StatsMenuInfo
     {
-        public const string Version = "0.12.17";
+        public const string Version = "0.12.18";
     }
 
     // 0.10.0: runs after every other LateUpdate (execution order 32000), so the camera settings are put on the camera last.
@@ -2993,6 +2996,20 @@ namespace SkaterXLStatsMenu
             return true;
         }
 
+        // 0.12.18: another map was loaded (TodSceneChanged() has just said so and has dropped everything of the old map): the time of day goes back to the map's own
+        // light right now. Nothing is put back, because nothing of the new map was touched: ApplyTod(Default) must NOT run here. It would "hold" the new map's sun first,
+        // and if Night had already darkened that sun it would put the dark sun back as "the map's own" (the dim default of 0.12.17).
+        private void TodMapChangeReset()
+        {
+            if (!todMapNew || tod == Tod.Default) return;
+            Logger.LogInfo("Time of day: the map is now '" + todMapName + "', so the time of day went back to Default (it was " + tod + "). The new map is left as it is.");
+            tod = Tod.Default;
+            todRefresh = false;
+            todApplied = Tod.Default;
+            status = "";
+            todStatus = "Time of day: the game's own light.";
+        }
+
         private void UpdateTimeOfDay()
         {
             float now = Time.unscaledTime;
@@ -3015,10 +3032,8 @@ namespace SkaterXLStatsMenu
                             // already gone). ApplyTod(Default) runs once below because todApplied is not Default yet.
                             if (todMapNew && tod != Tod.Default)
                             {
-                                Logger.LogInfo("Time of day: the map is now '" + todMapName + "', so the time of day went back to Default (it was " + tod + ").");
-                                tod = Tod.Default;
+                                TodMapChangeReset();
                                 want = Tod.Default;
-                                status = "";
                             }
                             if (want != Tod.Default) { todRefresh = true; todRefreshAt = 0f; }
                         }
@@ -5328,8 +5343,19 @@ namespace SkaterXLStatsMenu
                     }
                 }
                 modHidden.Clear();
-                // the old way: after the trip the chosen time of day is put on the map again (the scene check used to do this)
-                if ((vanilla ? Tod.Default : tod) != Tod.Default)
+                // 0.12.18: if the trip ended on ANOTHER map, the time of day goes back to Default right now and nothing is put on the new map (before, the chosen time
+                // was put on it 1.5 s later and then taken off again, with a dim sun). The same map (an edit-skater trip) gets its chosen time put on again, as before.
+                bool tripNewMap = false;
+                try
+                {
+                    if (TodSceneChanged() && todMapNew)
+                    {
+                        tripNewMap = true;
+                        TodMapChangeReset();
+                    }
+                }
+                catch (Exception ex) { LogOnce("Time of day map check after the trip", ex); }
+                if (!tripNewMap && (vanilla ? Tod.Default : tod) != Tod.Default)
                 {
                     todRefresh = true;
                     todRefreshAt = Time.unscaledTime + 1.5f;
@@ -9445,10 +9471,10 @@ namespace SkaterXLStatsMenu
 
         // what is new in the recent versions, in plain words (the newest first); older ones are on the download page
         private const string UpdateChangelog =
+            "0.12.18: The time of day now goes back to Default as soon as another map is loaded, without a flash of night or a dim light.\n" +
             "0.12.17: When you load another map, the time of day goes back to Default. New notes about maps that look wrong at night.\n" +
             "0.12.16: New menu pages: Good to know and About.\n" +
             "0.12.15: New starting settings for new installs. The \"Steeze / Style\" menu is now called \"Feet and legs\".\n" +
-            "0.12.14: New slider on the Flip settings page: Board forward flip.\n" +
             "Older versions: see the download page.";
 
         private enum UpState { NotChecked, Checking, Newest, Available, Failed }
