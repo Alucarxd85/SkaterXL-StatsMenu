@@ -7,7 +7,7 @@ A mod for **Skater XL**. It adds a menu on the right side of the screen. With it
 This is a fan-made mod. It is not made by the Skater XL developers.
 
 > [!IMPORTANT]
-> **Version 0.12.19. Tested on the Skater XL beta, version 1.2.7.8**, on Linux with Proton. It should also work on Windows, but I haven't tested that yet.
+> **Version 0.12.20. Tested on the Skater XL beta, version 1.2.7.8**, on Linux with Proton. It should also work on Windows, but I haven't tested that yet.
 
 ### Credits
 

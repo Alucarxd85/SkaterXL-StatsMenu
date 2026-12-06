@@ -1,4 +1,4 @@
-// Skater XL Stats Menu v0.12.19 - BepInEx 5 plugin.
+// Skater XL Stats Menu v0.12.20 - BepInEx 5 plugin.
 //
 // A right-side, two-level in-game menu (F9 key; Fn + F9 on laptops) that scales Skater XL's own gameplay settings live.
 // Main list -> pick a category -> a second page opens with the sliders. Blue X (top right) closes it.
@@ -6,6 +6,9 @@
 // Every slider is a MULTIPLIER on the value the game started with, so no knowledge of the game's units
 // is needed. 1.00x = stock. Right-click a slider to reset it. The tick mark on each slider is 1.00x.
 // "Save as default" (Presets) writes BepInEx/config/skaterxl-statsmenu.cfg, which is re-applied on launch.
+//
+// 0.12.20 (0.12.19 plus a fix): the Board settings sizes also show in the replay editor (it shows a copy of the board): the copy is found and scaled like the board,
+//    and the sizes are written every frame after all other scripts. The base plates are no longer scaled by Board width. NOT compiled, NOT tried yet.
 //
 // 0.12.19 (0.12.18 plus a new page): "Dreadlocks move" is now "Dreadlocks Physics". New main menu page "Board settings": the four truck sliders plus Wheel size (70-120 %),
 //    Board width (7-10 in) and Truck width (100-121 %). The board's own parts are scaled (wheels, deck meshes, truck hangers across the board only); the game's deck width and
@@ -572,7 +575,7 @@ namespace SkaterXLStatsMenu
     // 0.11.0: the version in one place (the plugin attribute and the menu use it)
     public static class StatsMenuInfo
     {
-        public const string Version = "0.12.19";
+        public const string Version = "0.12.20";
     }
 
     // 0.10.0: runs after every other LateUpdate (execution order 32000), so the camera settings are put on the camera last.
@@ -2328,6 +2331,12 @@ namespace SkaterXLStatsMenu
         private int boardSig;
         private int boardFinds;
         private string boardSizeInfo = "";
+        private bool boardCopyWanted;                   // 0.12.20: look for a copy of the board (the replay editor shows one)
+        private float boardCopyAt;
+        private float boardCopyLast = -10f;
+        private int boardCopyLogs;
+        private int boardCopyTries;                     // how often the copy was looked for since the last trigger (a copy may come a moment after the skater)
+        private bool boardWasActive = true;
 
         private sealed class BoardPart
         {
@@ -2337,6 +2346,8 @@ namespace SkaterXLStatsMenu
             public Vector3 OrigScale;
             public Vector3 OrigPos;                     // local
             public Vector3 Shift;                       // local offset of the part from the middle of the board (or its truck), across the board; it grows with the width
+            public string Rel;                          // 0.12.20: the path below the board's root (names with /), null when it is not below it
+            public bool Copy;                           // 0.12.20: a part of a copy of the board (the replay editor), not of the live board
         }
 
         private readonly List<BoardPart> boardParts = new List<BoardPart>();
@@ -2362,7 +2373,11 @@ namespace SkaterXLStatsMenu
         private string BoardSizeStatus()
         {
             if (BoardSizeIsOwn()) return "All sizes are the game's own.";
-            return boardSizeInfo.Length > 0 ? boardSizeInfo : "Looking for the board parts...";
+            int copies = 0;
+            for (int i = 0; i < boardParts.Count; i++) if (boardParts[i].Copy) copies++;
+            string s = boardSizeInfo.Length > 0 ? boardSizeInfo : "Looking for the board parts...";
+            if (copies > 0) s += " Replay board: " + copies + " parts.";
+            return s;
         }
 
         // a field of the BoardController (public or not) as a Transform: the field may hold a Transform, a Rigidbody or any other component
@@ -2434,13 +2449,29 @@ namespace SkaterXLStatsMenu
             return (w.position - front.position).sqrMagnitude <= (w.position - back.position).sqrMagnitude ? front : back;
         }
 
-        private void AddBoardPart(Transform t, int kind, Vector3 right, Vector3 mid)
+        // the path of t below root, names with / ("" for the root itself, null when root is not above t)
+        private static string BoardRelPath(Transform t, Transform root)
+        {
+            if (t == null || root == null) return null;
+            if (t == root) return "";
+            string s = t.name;
+            int guard = 0;
+            for (Transform p = t.parent; p != null && guard < 30; p = p.parent, guard++)
+            {
+                if (p == root) return s;
+                s = p.name + "/" + s;
+            }
+            return null;
+        }
+
+        private void AddBoardPart(Transform t, int kind, Vector3 right, Vector3 mid, Transform root)
         {
             BoardPart p = new BoardPart();
             p.T = t;
             p.Kind = kind;
             p.OrigScale = t.localScale;
             p.OrigPos = t.localPosition;
+            p.Rel = BoardRelPath(t, root);
             Vector3 ld = t.InverseTransformDirection(right);
             float ax = Mathf.Abs(ld.x), ay = Mathf.Abs(ld.y), az = Mathf.Abs(ld.z);
             p.Axis = (ax >= ay && ax >= az) ? 0 : (ay >= az ? 1 : 2);
@@ -2491,7 +2522,7 @@ namespace SkaterXLStatsMenu
             for (int i = 0; i < 4; i++) wheels[i] = BoardMember(bc, "_visualWheel" + (i + 1));
             Vector3 right = rbT.right;
             Vector3 centre = rbT.position;
-            bool log = boardFinds < 6;
+            bool log = boardFinds < 12;
             boardFinds++;
             StringBuilder sb = new StringBuilder();
             sb.Append("Board size: board body '").Append(rbT.name).Append("', width direction (").Append(right.x.ToString("0.00", CultureInfo.InvariantCulture)).Append(", ")
@@ -2504,7 +2535,7 @@ namespace SkaterXLStatsMenu
                 Transform w = wheels[i];
                 if (w == null) continue;
                 Transform truck = BoardTruckOf(w, frontT, backT);
-                AddBoardPart(w, 0, right, truck != null ? truck.position : centre);
+                AddBoardPart(w, 0, right, truck != null ? truck.position : centre, bc.transform);
                 nWheel++;
                 if (log) sb.Append("Wheel ").Append(i + 1).Append(": '").Append(BoardPathOf(w, bc.transform)).Append("'. ");
             }
@@ -2520,6 +2551,14 @@ namespace SkaterXLStatsMenu
                 Transform t = r.transform;
                 if (BoardIsPartOf(t, wheels, frontT, backT)) continue;
                 if (t == rbT || t == bc.transform || BoardHasInside(t, wheels, frontT, backT)) { skipped++; if (log) sb.Append("Not scaled (carries other parts): '").Append(BoardPathOf(t, bc.transform)).Append("'. "); continue; }
+                string anc = "";
+                Transform up = t;
+                for (int lv = 0; lv < 4 && up != null && up != bc.transform; lv++, up = up.parent) anc += up.name.ToLowerInvariant() + "/";
+                if (anc.Contains("baseplate") || anc.Contains("truckbase") || anc.Contains("trucks base"))
+                {
+                    if (log) sb.Append("Not scaled (base plate): '").Append(BoardPathOf(t, bc.transform)).Append("'. ");
+                    continue;
+                }
                 deckSet.Add(t);
             }
             int nDeck = 0;
@@ -2529,7 +2568,7 @@ namespace SkaterXLStatsMenu
                 for (Transform a = t.parent; a != null && a != bc.transform; a = a.parent)
                     if (deckSet.Contains(a)) { inside = true; break; }
                 if (inside) continue;
-                AddBoardPart(t, 1, right, centre);
+                AddBoardPart(t, 1, right, centre, bc.transform);
                 nDeck++;
                 if (log) sb.Append("Deck part: '").Append(BoardPathOf(t, bc.transform)).Append("' (").Append(BoardMeshInfo(t)).Append("). ");
             }
@@ -2564,7 +2603,7 @@ namespace SkaterXLStatsMenu
                     if (hangerSet.Contains(a)) { inside = true; break; }
                 if (inside) continue;
                 Transform truck = BoardTruckOf(t, frontT, backT);
-                AddBoardPart(t, 2, right, truck != null ? truck.position : centre);
+                AddBoardPart(t, 2, right, truck != null ? truck.position : centre, bc.transform);
                 nHanger++;
                 if (log) sb.Append("Truck part: '").Append(BoardPathOf(t, bc.transform)).Append("' (").Append(BoardMeshInfo(t)).Append("). ");
             }
@@ -2619,6 +2658,111 @@ namespace SkaterXLStatsMenu
             }
         }
 
+        // 0.12.20: the replay editor shows a copy of the skater and, most likely, of the board. The copy is found through the wheel: a transform with the same name as the
+        // live board's first wheel, outside the live board; going up as many levels as the live wheel is deep gives the root of the copy; the other parts are the same
+        // paths below that root. The copy gets the live board's own sizes as its originals (a copy that was made from the scaled board is not scaled twice).
+        private void BoardSizeScanCopies(Component bc)
+        {
+            Transform root = bc.transform;
+            BoardPart w0 = null;
+            List<BoardPart> live = new List<BoardPart>();
+            for (int i = 0; i < boardParts.Count; i++)
+            {
+                BoardPart p = boardParts[i];
+                if (p.Copy || p.T == null || p.Rel == null) continue;
+                live.Add(p);
+                if (w0 == null && p.Kind == 0) w0 = p;
+            }
+            if (w0 == null) return;
+            string wheelName = w0.T.name;
+            int depth = 1;
+            for (int i = 0; i < w0.Rel.Length; i++) if (w0.Rel[i] == '/') depth++;
+
+            Transform[] all = UnityEngine.Object.FindObjectsOfType<Transform>();
+            List<Transform> roots = new List<Transform>();
+            StringBuilder seen = new StringBuilder();
+            int seenCount = 0;
+            for (int i = 0; i < all.Length; i++)
+            {
+                Transform t = all[i];
+                if (t == null || t.name != wheelName || t == w0.T || t.IsChildOf(root)) continue;
+                seenCount++;
+                if (seenCount <= 3) seen.Append("'").Append(BoardPathOf(t, null)).Append("' ");
+                Transform r = t;
+                for (int k = 0; k < depth && r != null; k++) r = r.parent;
+                if (r == null || r == root || roots.Contains(r)) continue;
+                roots.Add(r);
+            }
+
+            int addedAll = 0;
+            for (int ri = 0; ri < roots.Count; ri++)
+            {
+                Transform r = roots[ri];
+                int added = 0;
+                for (int i = 0; i < live.Count; i++)
+                {
+                    BoardPart lp = live[i];
+                    Transform ct = r.Find(lp.Rel);
+                    if (ct == null || ct == lp.T) continue;
+                    bool known = false;
+                    for (int j = 0; j < boardParts.Count; j++) if (boardParts[j].T == ct) { known = true; break; }
+                    if (known) continue;
+                    BoardPart cp = new BoardPart();
+                    cp.T = ct;
+                    cp.Kind = lp.Kind;
+                    cp.Axis = lp.Axis;
+                    cp.OrigScale = lp.OrigScale;
+                    cp.OrigPos = lp.OrigPos;
+                    cp.Shift = lp.Shift;
+                    cp.Rel = lp.Rel;
+                    cp.Copy = true;
+                    boardParts.Add(cp);
+                    added++;
+                }
+                addedAll += added;
+                if (added > 0 && boardCopyLogs < 8)
+                {
+                    boardCopyLogs++;
+                    Logger.LogInfo("Board size: a copy of the board was found at '" + BoardPathOf(r, null) + "' (active " + r.gameObject.activeInHierarchy + "): " + added + " part(s) get the same sizes.");
+                }
+            }
+            if (addedAll == 0)
+            {
+                boardCopyTries++;
+                if (boardCopyTries < 4)
+                {
+                    boardCopyWanted = true;                         // the copy may come a moment after the skater: look again in 3 seconds (up to 3 more times)
+                    boardCopyAt = Time.unscaledTime + 3f;
+                }
+                else if (boardCopyLogs < 8)
+                {
+                    boardCopyLogs++;
+                    StringBuilder near = new StringBuilder();
+                    int nearCount = 0;
+                    for (int i = 0; i < all.Length && nearCount < 6; i++)
+                    {
+                        Transform t = all[i];
+                        if (t == null || t.IsChildOf(root)) continue;
+                        string nm = t.name;
+                        if (nm.IndexOf("skateboard", StringComparison.OrdinalIgnoreCase) < 0 && nm.IndexOf("deck", StringComparison.OrdinalIgnoreCase) < 0) continue;
+                        nearCount++;
+                        near.Append("'").Append(BoardPathOf(t, null)).Append("' ");
+                    }
+                    Logger.LogInfo("Board size: no copy of the board found (looked at " + all.Length + " objects). '" + wheelName + "' outside the board: " + seenCount +
+                                   (seenCount > 0 ? ", for example " + seen.ToString().TrimEnd() : "") +
+                                   (nearCount > 0 ? ". Objects named like a board or deck outside it: " + near.ToString().TrimEnd() : ". Nothing is named like a board or deck outside it") + ".");
+                }
+            }
+        }
+
+        // writes the sizes again after all other scripts (the replay may write the board's transforms)
+        private void BoardSizeLate()
+        {
+            if (boardParts.Count == 0 || ModHeld) return;
+            try { BoardSizeApply(); }
+            catch (Exception ex) { LogOnce("Board size (late)", ex); }
+        }
+
         private void UpdateBoardSize()
         {
             float now = Time.unscaledTime;
@@ -2630,25 +2774,53 @@ namespace SkaterXLStatsMenu
                 return;
             }
             if (ModHeld) return;
-            if (!boardDirty && now < boardNext) return;
-            boardNext = now + 0.5f;
             Component bc = gc != null ? gc.boardController : null;
             if (bc == null) return;
-            bool redo = boardDirty || boardParts.Count == 0;
-            if (!redo)
-                for (int i = 0; i < boardParts.Count; i++)
-                    if (boardParts[i].T == null) { redo = true; break; }
+
+            // the live board went out of sight: the replay editor shows a copy of it
+            bool active = bc.gameObject.activeInHierarchy;
+            if (!active && boardWasActive) { boardCopyWanted = true; boardCopyAt = now + 0.7f; boardCopyTries = 0; }
+            boardWasActive = active;
+
+            if (boardDirty)
+            {
+                boardDirty = false;                                 // a slider moved: only the sizes are written again
+                if (boardParts.Count > 0) BoardSizeApply();
+                else boardNext = 0f;                                // nothing is scaled yet: the board is looked at right now
+            }
+            if (now < boardNext) return;
+            boardNext = now + 0.5f;
+
+            boardParts.RemoveAll(x => x.Copy && x.T == null);       // a copy that is gone
+            bool redo = false;
+            bool hadLive = false;
+            bool hadCopy = false;
+            for (int i = 0; i < boardParts.Count; i++)
+            {
+                BoardPart p = boardParts[i];
+                if (p.Copy) { hadCopy = true; continue; }
+                hadLive = true;
+                if (p.T == null) redo = true;
+            }
+            if (!hadLive) redo = true;
             if (!redo && now >= boardSigNext)
             {
                 boardSigNext = now + 2f;
                 if (BoardSignature(bc) != boardSig) redo = true;
             }
-            boardDirty = false;
             if (redo)
             {
-                bool had = boardParts.Count > 0;
-                if (had) BoardSizeRestore();                        // the parts that still exist get their own size back before the board is looked at again
+                if (boardParts.Count > 0) BoardSizeRestore();       // the parts that still exist get their own size back before the board is looked at again
                 BoardSizeFind(bc);
+                boardCopyWanted = true;                             // (the copies were let go with the restore)
+                boardCopyAt = now + (hadCopy ? 0f : 1f);
+                boardCopyTries = hadCopy ? 2 : 0;
+            }
+            if (boardCopyWanted && now >= boardCopyAt && now >= boardCopyLast + 2f)
+            {
+                boardCopyWanted = false;
+                boardCopyLast = now;
+                BoardSizeScanCopies(bc);
             }
             BoardSizeApply();
         }
@@ -4911,6 +5083,12 @@ namespace SkaterXLStatsMenu
                         for (int k = 0; k < bones.Length; k++)
                             if (bones[k] != null && bones[k].IsChildOf(x.transform)) { found = x; break; }
                     }
+                }
+                if (near == null && !animNoted.Contains(r.GetInstanceID()))
+                {
+                    boardCopyWanted = true;                         // 0.12.20: most likely the replay editor's copy of the skater: its board is looked for too
+                    boardCopyAt = Time.unscaledTime + 0.7f;
+                    boardCopyTries = 0;
                 }
                 if (animNoted.Add(r.GetInstanceID()))
                     Logger.LogInfo("Skeleton: '" + r.gameObject.name + "': the Animator right above it is " +
@@ -9870,10 +10048,10 @@ namespace SkaterXLStatsMenu
 
         // what is new in the recent versions, in plain words (the newest first); older ones are on the download page
         private const string UpdateChangelog =
+            "0.12.20: The board sizes now also show in the replay editor.\n" +
             "0.12.19: New page Board settings: the trucks, plus the size of the wheels, the board and the trucks. \"Dreadlocks move\" is now \"Dreadlocks Physics\".\n" +
             "0.12.18: The time of day now goes back to Default as soon as another map is loaded, without a flash of night or a dim light.\n" +
             "0.12.17: When you load another map, the time of day goes back to Default. New notes about maps that look wrong at night.\n" +
-            "0.12.16: New menu pages: Good to know and About.\n" +
             "Older versions: see the download page.";
 
         private enum UpState { NotChecked, Checking, Newest, Available, Failed }
@@ -10184,6 +10362,7 @@ namespace SkaterXLStatsMenu
             {
                 StatsMenuLateHook hook = gameObject.AddComponent<StatsMenuLateHook>();
                 hook.Late = CameraLate;
+                hook.Late += BoardSizeLate;
                 StartCoroutine(CamEndOfFrame());
                 Logger.LogInfo("Camera: ready (the camera is changed after the other scripts and put back after each picture).");
             }
