@@ -7,7 +7,7 @@ A mod for **Skater XL**. It adds a menu on the right side of the screen. With it
 This is a fan-made mod. It is not made by the Skater XL developers.
 
 > [!IMPORTANT]
-> **Version 0.12.18. Tested on the Skater XL beta, version 1.2.7.8**, on Linux with Proton. It should also work on Windows, but I haven't tested that yet.
+> **Version 0.12.19. Tested on the Skater XL beta, version 1.2.7.8**, on Linux with Proton. It should also work on Windows, but I haven't tested that yet.
 
 ### Credits
 
@@ -18,6 +18,7 @@ This is a fan-made mod. It is not made by the Skater XL developers.
 ## What it does
 
 - **Sliders for the game's settings:** gravity, pump, push, pop, flip, grinds and trucks. A slider means "times the normal value". **1.00x is normal.** Flips and body spin can go faster than the game allows.
+- **Board settings:** change how wide your board is (7 to 10 inches), how wide the trucks are, and how big the wheels are. This changes how the board looks. Grinds and landings stay the same.
 - **Presets:** save your settings so they come back every time you start the game. **Recommended settings** loads the settings of the person who made the mod. There are also four slots with names you type.
 - **Straight pop off grinds:** stops the sideways kick when you ollie out of a grind.
 - **Feet and legs:** where your feet stand and how your legs look in tricks.

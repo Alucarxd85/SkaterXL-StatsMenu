@@ -1,4 +1,4 @@
-// Skater XL Stats Menu v0.12.18 - BepInEx 5 plugin.
+// Skater XL Stats Menu v0.12.19 - BepInEx 5 plugin.
 //
 // A right-side, two-level in-game menu (F9 key; Fn + F9 on laptops) that scales Skater XL's own gameplay settings live.
 // Main list -> pick a category -> a second page opens with the sliders. Blue X (top right) closes it.
@@ -6,6 +6,10 @@
 // Every slider is a MULTIPLIER on the value the game started with, so no knowledge of the game's units
 // is needed. 1.00x = stock. Right-click a slider to reset it. The tick mark on each slider is 1.00x.
 // "Save as default" (Presets) writes BepInEx/config/skaterxl-statsmenu.cfg, which is re-applied on launch.
+//
+// 0.12.19 (0.12.18 plus a new page): "Dreadlocks move" is now "Dreadlocks Physics". New main menu page "Board settings": the four truck sliders plus Wheel size (70-120 %),
+//    Board width (7-10 in) and Truck width (100-121 %). The board's own parts are scaled (wheels, deck meshes, truck hangers across the board only); the game's deck width and
+//    wheel radius follow (config Board/GameSizeFollows). Grinds and collisions are not changed. NOT compiled, NOT tried yet.
 //
 // 0.12.18 (0.12.17 plus a fix): the time of day goes back to Default as soon as the new map is loaded (no flash of Night, and the Default is the map's real light, not a dim one).
 //    NOT compiled, NOT tried yet.
@@ -520,7 +524,7 @@
 //
 // 0.6.1: hair now moves only at the tips (0.6.0 let most of the hair move, so it came away from the scalp). Hair that
 //    sits on the scalp stays pinned; the lowest part of the hair moves a little, mostly at the back. Dreadlocks stay
-//    completely still unless "Dreadlocks move" is switched on (Hair/DreadsMove in the config).
+//    completely still unless "Dreadlocks Physics" is switched on (Hair/DreadsMove in the config).
 //
 // New in 0.6.0:
 //  - Hem collision (replaces the whole-body collision of 0.5.0, which did not work well): only the bottom edge of
@@ -568,7 +572,7 @@ namespace SkaterXLStatsMenu
     // 0.11.0: the version in one place (the plugin attribute and the menu use it)
     public static class StatsMenuInfo
     {
-        public const string Version = "0.12.18";
+        public const string Version = "0.12.19";
     }
 
     // 0.10.0: runs after every other LateUpdate (execution order 32000), so the camera settings are put on the camera last.
@@ -998,7 +1002,7 @@ namespace SkaterXLStatsMenu
                 "How far you push the stick before it counts as left or right. 1.00x = 40% of the way.");
 
             // --- Trucks (the game restores these onto the joint drive; the joint is also written so it is instant)
-            Add("Truck settings", "Front truck tightness", 0.1f, 4f,
+            Add("Board settings", "Front truck tightness", 0.1f, 4f,
                 gc => gc.settings.gear.frontTruck.Spring,
                 (gc, v) =>
                 {
@@ -1006,27 +1010,55 @@ namespace SkaterXLStatsMenu
                     SetJoint(gc.boardController != null ? gc.boardController.frontTruckJoint : null, v, null);
                 },
                 "Higher = a tighter truck that is harder to lean.");
-            Add("Truck settings", "Back truck tightness", 0.1f, 4f,
+            Add("Board settings", "Back truck tightness", 0.1f, 4f,
                 gc => gc.settings.gear.backTruck.Spring,
                 (gc, v) =>
                 {
                     gc.settings.gear.backTruck.Spring = v;
                     SetJoint(gc.boardController != null ? gc.boardController.backTruckJoint : null, v, null);
                 });
-            Add("Truck settings", "Front truck damping", 0.1f, 4f,
+            Add("Board settings", "Front truck damping", 0.1f, 4f,
                 gc => gc.settings.gear.frontTruck.Damper,
                 (gc, v) =>
                 {
                     gc.settings.gear.frontTruck.Damper = v;
                     SetJoint(gc.boardController != null ? gc.boardController.frontTruckJoint : null, null, v);
                 });
-            Add("Truck settings", "Back truck damping", 0.1f, 4f,
+            Add("Board settings", "Back truck damping", 0.1f, 4f,
                 gc => gc.settings.gear.backTruck.Damper,
                 (gc, v) =>
                 {
                     gc.settings.gear.backTruck.Damper = v;
                     SetJoint(gc.boardController != null ? gc.boardController.backTruckJoint : null, null, v);
                 });
+
+            // --- Board size (0.12.19). What you see changes (see "board size" below). The game's own deck width and wheel radius follow, because its hands,
+            // feet and wheel spin use them. Min and max are multipliers: 0.85 x 8.27 in = 7.0 in, 1.21 x 8.27 in = 10.0 in.
+            Stat wheelSizeStat = Add("Board settings", "Wheel size", 0.7f, 1.2f,
+                gc => { wheelRadiusBase = gc.settings.gear.wheels.radius; return 1f; },
+                (gc, v) =>
+                {
+                    boardWheelMult = v;
+                    boardDirty = true;
+                    if (wheelRadiusBase > 0.0001f) gc.settings.gear.wheels.radius = wheelRadiusBase * (boardGameCfg != null && boardGameCfg.Value ? v : 1f);
+                },
+                "How big the wheels look. 100 % is the game's own wheel. The board's physics stay the same, so small wheels sit a hair above the ground and big ones a hair in it.");
+            wheelSizeStat.Fmt = m => WheelSizeText(m);
+            Stat deckWidthStat = Add("Board settings", "Board width", 0.85f, 1.21f,
+                gc => { deckWidthBase = gc.settings.gear.deck.width; return 1f; },
+                (gc, v) =>
+                {
+                    boardDeckMult = v;
+                    boardDirty = true;
+                    if (deckWidthBase > 0.0001f) gc.settings.gear.deck.width = deckWidthBase * (boardGameCfg != null && boardGameCfg.Value ? v : 1f);
+                },
+                "How wide the deck looks, in inches. The game's own deck is 8.3 in (21 cm). Real boards go from 7 to 10 in. Your hands and feet use the new width too.");
+            deckWidthStat.Fmt = m => DeckWidthText(m);
+            Stat truckWidthStat = Add("Board settings", "Truck width", 1f, 1.21f,
+                gc => 1f,
+                (gc, v) => { boardTruckMult = v; boardDirty = true; },
+                "How wide the trucks look. 100 % is the game's own truck and the smallest size. 121 % fits a 10 in board. Only the width changes.");
+            truckWidthStat.Fmt = m => (100f * m).ToString("0", CultureInfo.InvariantCulture) + " %";
 
             // --- Steeze / Style (legs and feet). The first four are this plugin's own (see "steeze / style" below); the other
             // six are the game's own IK/animation scalers and lerp speeds. Short names, so they fit on one line in the menu.
@@ -1216,7 +1248,7 @@ namespace SkaterXLStatsMenu
 
         private void BuildMenu()
         {
-            string[] groups = { "Gameplay settings", "Pop settings", "Flip settings", "Grind settings", "Truck settings" };
+            string[] groups = { "Gameplay settings", "Pop settings", "Flip settings", "Grind settings" };
             foreach (string g in groups)
             {
                 string title = g;
@@ -1227,6 +1259,24 @@ namespace SkaterXLStatsMenu
                 AddResetRow(c);
                 categories.Add(c);
             }
+
+            // Board settings (0.12.19): the trucks, and the size of the board, trucks and wheels
+            Category boardCat = new Category { Title = "Board settings" };
+            boardCat.Stats = stats.FindAll(s => s.Group == "Board settings");
+            boardCat.Items.Add(HeaderItem("Trucks"));
+            boardCat.Items.Add(SliderItem(Find("Front truck tightness")));
+            boardCat.Items.Add(SliderItem(Find("Back truck tightness")));
+            boardCat.Items.Add(SliderItem(Find("Front truck damping")));
+            boardCat.Items.Add(SliderItem(Find("Back truck damping")));
+            boardCat.Items.Add(HeaderItem("Size of the board"));
+            boardCat.Items.Add(NoteItem(() =>
+                "This changes how the board looks. Grinds and landings use the game's own board shape, so they do not change."));
+            boardCat.Items.Add(SliderItem(Find("Board width")));
+            boardCat.Items.Add(SliderItem(Find("Truck width")));
+            boardCat.Items.Add(SliderItem(Find("Wheel size")));
+            boardCat.Items.Add(NoteItem(() => BoardSizeStatus()));
+            AddResetRow(boardCat);
+            categories.Add(boardCat);
 
             // Steeze / Style: where the feet stand, how far the legs stretch in flip tricks, and the game's own
             // leg settings
@@ -1286,7 +1336,7 @@ namespace SkaterXLStatsMenu
                 "It also works when Clothing physics is OFF."));
             anim.Items.Add(ActionItem(() => "Hair physics: " + (hairEnabled.Value ? "ON" : "OFF"), ToggleHair));
             anim.Items.Add(SliderItem(Find("Hair motion")));
-            anim.Items.Add(ActionItem(() => "Dreadlocks move: " + (dreadsMove.Value ? "ON" : "OFF"), ToggleDreads));
+            anim.Items.Add(ActionItem(() => "Dreadlocks Physics: " + (dreadsMove.Value ? "ON" : "OFF"), ToggleDreads));
             anim.Items.Add(SliderItem(Find("Dreadlock swing")));
             anim.Items.Add(ActionItem(() => "Dreadlock collision: " + (dreadCollide.Value ? "ON" : "OFF"), ToggleDreadCollide));
             anim.Items.Add(ActionItem(() => "Save clothes report", ScanMeshes));
@@ -1545,6 +1595,9 @@ namespace SkaterXLStatsMenu
             extraTopWords = ParseWords(extraTops.Value);
             extraLegWords = ParseWords(extraLegs.Value);
 
+            boardGameCfg = Config.Bind("Board", "GameSizeFollows", true,
+                "On: when you change Board width or Wheel size, the game's own deck width and wheel size change too, so your hands, your feet and the wheel spin fit the new board. " +
+                "Off: only the look changes.");
             hairEnabled = Config.Bind("Hair", "Enabled", true,
                 "Gentle hair physics: only the tips of the hair move, with the skater's speed, jumps and pushes. " +
                 "Longer hair moves more. Toggle it from the Animation menu.");
@@ -2225,6 +2278,9 @@ namespace SkaterXLStatsMenu
             try { UpdateTimeOfDay(); }
             catch (Exception ex) { LogOnce("Time of day update", ex); }
             LogTiming("the time of day update");
+
+            try { UpdateBoardSize(); }
+            catch (Exception ex) { LogOnce("Board size update", ex); }
         }
 
         private void Attach(GameplayController c)
@@ -2252,6 +2308,349 @@ namespace SkaterXLStatsMenu
             foreach (Stat s in stats)
                 if (Mathf.Abs(s.Mult - 1f) > 0.0001f) s.Apply(gc);
             Logger.LogInfo("Attached to skater settings.");
+        }
+
+        // ---------------------------------------------------------------- board size (0.12.19)
+        // Wheel size, Board width and Truck width scale the board's own parts: the four visual wheels (all round), the deck meshes and the truck hangers (across the
+        // board only). They are found through BoardController (the visual wheels, the two truck bodies, the board body). Nothing is touched while all three sliders are
+        // at their own size, so the default state cannot be affected. A part is scaled around the middle of the board (the deck) or of its truck (hangers, wheels), so
+        // it grows outward from there. Parts that carry other parts (the board body, a truck body, a mesh that has the wheels inside) are never scaled; they are named
+        // in LogOutput.log ("Board size: ...") together with what was found, so the next version can use that.
+        private ConfigEntry<bool> boardGameCfg;
+        private float boardWheelMult = 1f;
+        private float boardDeckMult = 1f;
+        private float boardTruckMult = 1f;
+        private float deckWidthBase;                    // the game's own deck width (m), read when the settings are attached
+        private float wheelRadiusBase;                  // the game's own wheel radius (m)
+        private bool boardDirty;
+        private float boardNext;
+        private float boardSigNext;
+        private int boardSig;
+        private int boardFinds;
+        private string boardSizeInfo = "";
+
+        private sealed class BoardPart
+        {
+            public Transform T;
+            public int Kind;                            // 0 = wheel, 1 = deck mesh, 2 = truck hanger
+            public int Axis;                            // the local axis that runs across the board (kinds 1 and 2)
+            public Vector3 OrigScale;
+            public Vector3 OrigPos;                     // local
+            public Vector3 Shift;                       // local offset of the part from the middle of the board (or its truck), across the board; it grows with the width
+        }
+
+        private readonly List<BoardPart> boardParts = new List<BoardPart>();
+
+        private float DeckBaseWidth { get { return deckWidthBase > 0.0001f ? deckWidthBase : 0.21f; } }
+
+        private string DeckWidthText(float m)
+        {
+            return (m * DeckBaseWidth / 0.0254f).ToString("0.0", CultureInfo.InvariantCulture) + " in";
+        }
+
+        private string WheelSizeText(float m)
+        {
+            float r = wheelRadiusBase > 0.0001f ? wheelRadiusBase : 0.0275f;
+            return (2000f * r * m).ToString("0", CultureInfo.InvariantCulture) + " mm   " + (100f * m).ToString("0", CultureInfo.InvariantCulture) + " %";
+        }
+
+        private bool BoardSizeIsOwn()
+        {
+            return Mathf.Abs(boardWheelMult - 1f) < 0.001f && Mathf.Abs(boardDeckMult - 1f) < 0.001f && Mathf.Abs(boardTruckMult - 1f) < 0.001f;
+        }
+
+        private string BoardSizeStatus()
+        {
+            if (BoardSizeIsOwn()) return "All sizes are the game's own.";
+            return boardSizeInfo.Length > 0 ? boardSizeInfo : "Looking for the board parts...";
+        }
+
+        // a field of the BoardController (public or not) as a Transform: the field may hold a Transform, a Rigidbody or any other component
+        private static Transform BoardMember(object owner, string name)
+        {
+            if (owner == null) return null;
+            try
+            {
+                for (Type ty = owner.GetType(); ty != null; ty = ty.BaseType)
+                {
+                    System.Reflection.FieldInfo f = ty.GetField(name,
+                        System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public |
+                        System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.DeclaredOnly);
+                    if (f == null) continue;
+                    object v = f.GetValue(owner);
+                    Component c = v as Component;
+                    if (c != null) return c.transform;
+                    GameObject go = v as GameObject;
+                    return go != null ? go.transform : null;
+                }
+            }
+            catch (Exception) { }
+            return null;
+        }
+
+        private static string BoardPathOf(Transform t, Transform root)
+        {
+            string s = t.name;
+            int guard = 0;
+            for (Transform p = t.parent; p != null && guard < 12; p = p.parent, guard++)
+            {
+                s = p.name + "/" + s;
+                if (p == root) break;
+            }
+            return s;
+        }
+
+        // the wheel or truck body that this transform belongs to (or is)
+        private static bool BoardIsPartOf(Transform t, Transform[] wheels, Transform front, Transform back)
+        {
+            for (int i = 0; i < wheels.Length; i++)
+                if (wheels[i] != null && t.IsChildOf(wheels[i])) return true;
+            if (front != null && t.IsChildOf(front)) return true;
+            if (back != null && t.IsChildOf(back)) return true;
+            return false;
+        }
+
+        // this transform has a wheel or a truck body inside it (scaling it would scale those too)
+        private static bool BoardHasInside(Transform t, Transform[] wheels, Transform front, Transform back)
+        {
+            for (int i = 0; i < wheels.Length; i++)
+                if (wheels[i] != null && wheels[i].IsChildOf(t)) return true;
+            if (front != null && front.IsChildOf(t)) return true;
+            if (back != null && back.IsChildOf(t)) return true;
+            return false;
+        }
+
+        private static bool BoardMeshRenderer(Renderer r)
+        {
+            return r is MeshRenderer || r is SkinnedMeshRenderer;
+        }
+
+        private static Transform BoardTruckOf(Transform w, Transform front, Transform back)
+        {
+            if (front != null && w.IsChildOf(front)) return front;
+            if (back != null && w.IsChildOf(back)) return back;
+            if (front == null) return back;
+            if (back == null) return front;
+            return (w.position - front.position).sqrMagnitude <= (w.position - back.position).sqrMagnitude ? front : back;
+        }
+
+        private void AddBoardPart(Transform t, int kind, Vector3 right, Vector3 mid)
+        {
+            BoardPart p = new BoardPart();
+            p.T = t;
+            p.Kind = kind;
+            p.OrigScale = t.localScale;
+            p.OrigPos = t.localPosition;
+            Vector3 ld = t.InverseTransformDirection(right);
+            float ax = Mathf.Abs(ld.x), ay = Mathf.Abs(ld.y), az = Mathf.Abs(ld.z);
+            p.Axis = (ax >= ay && ax >= az) ? 0 : (ay >= az ? 1 : 2);
+            float d = Vector3.Dot(t.position - mid, right);
+            Vector3 world = right * d;
+            p.Shift = t.parent != null ? t.parent.InverseTransformVector(world) : world;
+            boardParts.Add(p);
+        }
+
+        // one number for "which board parts exist now"; it changes when the gear is swapped or the board is made again
+        private int BoardSignature(Component bc)
+        {
+            int h = 17;
+            Renderer[] rs = bc.GetComponentsInChildren<Renderer>(true);
+            h = h * 31 + rs.Length;
+            for (int i = 0; i < rs.Length; i++) h = h * 31 + rs[i].GetInstanceID();
+            Transform[] extra = { BoardMember(bc, "frontTruckRigidbody"), BoardMember(bc, "backTruckRigidbody") };
+            for (int k = 0; k < extra.Length; k++)
+            {
+                if (extra[k] == null) continue;
+                Renderer[] re = extra[k].GetComponentsInChildren<Renderer>(true);
+                h = h * 31 + re.Length;
+                for (int i = 0; i < re.Length; i++) h = h * 31 + re[i].GetInstanceID();
+            }
+            return h;
+        }
+
+        private void BoardSizeRestore()
+        {
+            for (int i = 0; i < boardParts.Count; i++)
+            {
+                BoardPart p = boardParts[i];
+                if (p.T == null) continue;
+                p.T.localScale = p.OrigScale;
+                p.T.localPosition = p.OrigPos;
+            }
+            boardParts.Clear();
+        }
+
+        private void BoardSizeFind(Component bc)
+        {
+            boardParts.Clear();
+            Transform rbT = BoardMember(bc, "boardRigidbody");
+            if (rbT == null) rbT = bc.transform;
+            Transform frontT = BoardMember(bc, "frontTruckRigidbody");
+            Transform backT = BoardMember(bc, "backTruckRigidbody");
+            Transform[] wheels = new Transform[4];
+            for (int i = 0; i < 4; i++) wheels[i] = BoardMember(bc, "_visualWheel" + (i + 1));
+            Vector3 right = rbT.right;
+            Vector3 centre = rbT.position;
+            bool log = boardFinds < 6;
+            boardFinds++;
+            StringBuilder sb = new StringBuilder();
+            sb.Append("Board size: board body '").Append(rbT.name).Append("', width direction (").Append(right.x.ToString("0.00", CultureInfo.InvariantCulture)).Append(", ")
+              .Append(right.y.ToString("0.00", CultureInfo.InvariantCulture)).Append(", ").Append(right.z.ToString("0.00", CultureInfo.InvariantCulture)).Append("). ");
+
+            // the wheels (round: all three axes the same)
+            int nWheel = 0;
+            for (int i = 0; i < 4; i++)
+            {
+                Transform w = wheels[i];
+                if (w == null) continue;
+                Transform truck = BoardTruckOf(w, frontT, backT);
+                AddBoardPart(w, 0, right, truck != null ? truck.position : centre);
+                nWheel++;
+                if (log) sb.Append("Wheel ").Append(i + 1).Append(": '").Append(BoardPathOf(w, bc.transform)).Append("'. ");
+            }
+
+            // the deck meshes: the meshes under the board that are not a wheel or a truck
+            HashSet<Transform> deckSet = new HashSet<Transform>();
+            int skipped = 0;
+            Renderer[] all = bc.GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < all.Length; i++)
+            {
+                Renderer r = all[i];
+                if (r == null || !BoardMeshRenderer(r)) continue;
+                Transform t = r.transform;
+                if (BoardIsPartOf(t, wheels, frontT, backT)) continue;
+                if (t == rbT || t == bc.transform || BoardHasInside(t, wheels, frontT, backT)) { skipped++; if (log) sb.Append("Not scaled (carries other parts): '").Append(BoardPathOf(t, bc.transform)).Append("'. "); continue; }
+                deckSet.Add(t);
+            }
+            int nDeck = 0;
+            foreach (Transform t in deckSet)
+            {
+                bool inside = false;                // a part of a part that is scaled already: it grows with it
+                for (Transform a = t.parent; a != null && a != bc.transform; a = a.parent)
+                    if (deckSet.Contains(a)) { inside = true; break; }
+                if (inside) continue;
+                AddBoardPart(t, 1, right, centre);
+                nDeck++;
+                if (log) sb.Append("Deck part: '").Append(BoardPathOf(t, bc.transform)).Append("' (").Append(BoardMeshInfo(t)).Append("). ");
+            }
+
+            // the truck hangers: the meshes under a truck body that are not wheels and not named like a base plate
+            HashSet<Transform> hangerSet = new HashSet<Transform>();
+            Transform[] trucks = { frontT, backT };
+            for (int k = 0; k < trucks.Length; k++)
+            {
+                Transform truck = trucks[k];
+                if (truck == null) continue;
+                Renderer[] rs = truck.GetComponentsInChildren<Renderer>(true);
+                for (int i = 0; i < rs.Length; i++)
+                {
+                    Renderer r = rs[i];
+                    if (r == null || !BoardMeshRenderer(r)) continue;
+                    Transform t = r.transform;
+                    bool wheelPart = false;
+                    for (int w = 0; w < wheels.Length; w++)
+                        if (wheels[w] != null && t.IsChildOf(wheels[w])) { wheelPart = true; break; }
+                    if (wheelPart) continue;
+                    if (t == truck || BoardHasInside(t, wheels, null, null)) { skipped++; if (log) sb.Append("Not scaled (carries other parts): '").Append(BoardPathOf(t, bc.transform)).Append("'. "); continue; }
+                    if (t.name.ToLowerInvariant().Contains("base")) { if (log) sb.Append("Not scaled (base plate): '").Append(BoardPathOf(t, bc.transform)).Append("'. "); continue; }
+                    hangerSet.Add(t);
+                }
+            }
+            int nHanger = 0;
+            foreach (Transform t in hangerSet)
+            {
+                bool inside = false;
+                for (Transform a = t.parent; a != null; a = a.parent)
+                    if (hangerSet.Contains(a)) { inside = true; break; }
+                if (inside) continue;
+                Transform truck = BoardTruckOf(t, frontT, backT);
+                AddBoardPart(t, 2, right, truck != null ? truck.position : centre);
+                nHanger++;
+                if (log) sb.Append("Truck part: '").Append(BoardPathOf(t, bc.transform)).Append("' (").Append(BoardMeshInfo(t)).Append("). ");
+            }
+
+            boardSig = BoardSignature(bc);
+            boardSizeInfo = "Found: deck " + nDeck + ", truck " + nHanger + ", wheels " + nWheel + ".";
+            if (nDeck == 0 && !Mathf.Approximately(boardDeckMult, 1f)) boardSizeInfo += " No deck part to change.";
+            if (nHanger == 0 && !Mathf.Approximately(boardTruckMult, 1f)) boardSizeInfo += " No truck part to change.";
+            if (nWheel == 0 && !Mathf.Approximately(boardWheelMult, 1f)) boardSizeInfo += " No wheels found.";
+            if (log)
+            {
+                sb.Append("Found: deck ").Append(nDeck).Append(", truck ").Append(nHanger).Append(", wheels ").Append(nWheel).Append(", not scaled ").Append(skipped).Append(".");
+                Logger.LogInfo(sb.ToString());
+            }
+        }
+
+        private static string BoardMeshInfo(Transform t)
+        {
+            try
+            {
+                MeshFilter mf = t.GetComponent<MeshFilter>();
+                Mesh m = mf != null ? mf.sharedMesh : null;
+                Renderer r = t.GetComponent<Renderer>();
+                string size = r != null ? r.bounds.size.x.ToString("0.000", CultureInfo.InvariantCulture) + " x " + r.bounds.size.y.ToString("0.000", CultureInfo.InvariantCulture) + " x " +
+                              r.bounds.size.z.ToString("0.000", CultureInfo.InvariantCulture) + " m" : "no renderer";
+                return (m != null ? "mesh '" + m.name + "', " + m.vertexCount + " vertices, readable " + m.isReadable : "no mesh") + ", size " + size;
+            }
+            catch (Exception) { return "?"; }
+        }
+
+        private void BoardSizeApply()
+        {
+            for (int i = 0; i < boardParts.Count; i++)
+            {
+                BoardPart p = boardParts[i];
+                if (p.T == null) continue;
+                Vector3 sc = p.OrigScale;
+                Vector3 pos;
+                if (p.Kind == 0)
+                {
+                    sc = p.OrigScale * boardWheelMult;
+                    pos = p.OrigPos + p.Shift * (boardTruckMult - 1f);
+                }
+                else
+                {
+                    float m = p.Kind == 1 ? boardDeckMult : boardTruckMult;
+                    sc[p.Axis] = p.OrigScale[p.Axis] * m;
+                    pos = p.OrigPos + p.Shift * (m - 1f);
+                }
+                if ((p.T.localScale - sc).sqrMagnitude > 1e-10f) p.T.localScale = sc;
+                if ((p.T.localPosition - pos).sqrMagnitude > 1e-10f) p.T.localPosition = pos;
+            }
+        }
+
+        private void UpdateBoardSize()
+        {
+            float now = Time.unscaledTime;
+            if (BoardSizeIsOwn())
+            {
+                if (boardParts.Count > 0) BoardSizeRestore();      // all three sliders are back at 1.00x: every part gets its own size back
+                boardSizeInfo = "";
+                boardDirty = false;
+                return;
+            }
+            if (ModHeld) return;
+            if (!boardDirty && now < boardNext) return;
+            boardNext = now + 0.5f;
+            Component bc = gc != null ? gc.boardController : null;
+            if (bc == null) return;
+            bool redo = boardDirty || boardParts.Count == 0;
+            if (!redo)
+                for (int i = 0; i < boardParts.Count; i++)
+                    if (boardParts[i].T == null) { redo = true; break; }
+            if (!redo && now >= boardSigNext)
+            {
+                boardSigNext = now + 2f;
+                if (BoardSignature(bc) != boardSig) redo = true;
+            }
+            boardDirty = false;
+            if (redo)
+            {
+                bool had = boardParts.Count > 0;
+                if (had) BoardSizeRestore();                        // the parts that still exist get their own size back before the board is looked at again
+                BoardSizeFind(bc);
+            }
+            BoardSizeApply();
         }
 
         // ---------------------------------------------------------------- Reverse to Vanilla
@@ -5114,7 +5513,7 @@ namespace SkaterXLStatsMenu
         {
             dreadsMove.Value = !dreadsMove.Value;
             if (dreadsMove.Value) clothScanTimer = 0f;       // UpdateCloth adds the cloth (or drops it again) by itself
-            status = dreadsMove.Value ? "Dreadlocks move." : "Dreadlocks stay still.";
+            status = dreadsMove.Value ? "Dreadlocks Physics is ON." : "Dreadlocks Physics is OFF. The dreadlocks stay still.";
             Logger.LogInfo(status);
         }
 
@@ -9471,10 +9870,10 @@ namespace SkaterXLStatsMenu
 
         // what is new in the recent versions, in plain words (the newest first); older ones are on the download page
         private const string UpdateChangelog =
+            "0.12.19: New page Board settings: the trucks, plus the size of the wheels, the board and the trucks. \"Dreadlocks move\" is now \"Dreadlocks Physics\".\n" +
             "0.12.18: The time of day now goes back to Default as soon as another map is loaded, without a flash of night or a dim light.\n" +
             "0.12.17: When you load another map, the time of day goes back to Default. New notes about maps that look wrong at night.\n" +
             "0.12.16: New menu pages: Good to know and About.\n" +
-            "0.12.15: New starting settings for new installs. The \"Steeze / Style\" menu is now called \"Feet and legs\".\n" +
             "Older versions: see the download page.";
 
         private enum UpState { NotChecked, Checking, Newest, Available, Failed }
