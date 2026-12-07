@@ -7,7 +7,7 @@ A mod for **Skater XL**. It adds a menu on the right side of the screen. With it
 This is a fan-made mod. It is not made by the Skater XL developers.
 
 > [!IMPORTANT]
-> **Version 0.12.20. Tested on the Skater XL beta, version 1.2.7.8**, on Linux with Proton. It should also work on Windows, but I haven't tested that yet.
+> **Version 0.12.21. Tested on the Skater XL beta, version 1.2.7.8**, on Linux with Proton. It should also work on Windows, but I haven't tested that yet.
 
 ### Credits
 
@@ -17,11 +17,11 @@ This is a fan-made mod. It is not made by the Skater XL developers.
 
 ## What it does
 
-- **Sliders for the game's settings:** gravity, pump, push, pop, flip, grinds and trucks. A slider means "times the normal value". **1.00x is normal.** Flips and body spin can go faster than the game allows.
+- **Sliders for the game's settings:** gravity, pump, push, pop, flip, grinds and trucks. A slider means "times the normal value". **1.00x is the game's own value.** Flips and body spin can go faster than the game allows.
 - **Board settings:** change how wide your board is (7 to 10 inches), how wide the trucks are, and how big the wheels are. This changes how the board looks. Grinds and landings stay the same.
 - **Presets:** save your settings so they come back every time you start the game. **Recommended settings** loads the settings of the person who made the mod. There are also four slots with names you type.
 - **Straight pop off grinds:** stops the sideways kick when you ollie out of a grind.
-- **Feet and legs:** where your feet stand and how your legs look in tricks.
+- **Feet and legs:** where your feet stand and how your legs look in tricks. **Careful:** these settings can make your feet go through the board, or catch on it, when you land. If that happens, click **Reset this menu**.
 - **Time of day:** morning, noon, afternoon, evening or night. Night adds a moon and lights. It goes back to **Default** when you load another map. *(Experimental.)*
 - **Camera:** move the camera up, down, left and right, zoom in and out, and turn on a **camera light**. The light shines the way the camera looks, like someone filming you from behind with a flashlight, so the skater is lit from the back. It only shines at night.
 - **Animation:** the clothes, hair and dreadlocks of your skater move a little while you skate. The clothes of the pro skaters and of the female skater stay still (see *Good to know*). *(Experimental.)*
@@ -277,14 +277,14 @@ I haven't tested the Windows steps yet. If a step does not match what you see, p
 Press **F9** to open the menu. Press it again, or click the blue **X**, to close it.
 
 - Click a page in the list, then move the sliders.
-- **Right-click** a slider to put it back to 1.00x (normal).
-- **Reset this menu** (at the bottom of each page) puts all the sliders on that page back to normal.
+- **Right-click** a slider to put it back to the **recommended** value. The long black mark on a slider is 1.00x (the game's own value). When the recommended value is not the same, a small orange mark shows it.
+- **Reset this menu** (at the bottom of each page; on **Feet and legs** it is at the top, under the on/off button) puts all the sliders on that page back to the recommended values. To put everything at 1.00x, use **Reverse to Vanilla** on the Presets page.
 - While your mouse is over the menu, you cannot click the game's own menu behind it.
 
 **Presets page**
 
 - **Save as default:** your settings come back every time you start the game. They are saved in `BepInEx/config/skaterxl-statsmenu.cfg`.
-- **Recommended settings:** press **Load** to use the settings of the person who made the mod. Press **Save as default** to keep them. A fresh install starts with these settings (for example gravity 1.54x, flip speed 1.6x, body spin speed 5x, and the camera light on). You can press **Load** again at any time to get them back.
+- **Recommended settings:** press **Load** to use the settings of the person who made the mod. Press **Save as default** to keep them. A fresh install starts with these settings (for example gravity 1.54x, flip speed 2.09x, body spin speed 5x, and the camera light on). You can press **Load** again at any time to get them back. Right-click on a slider and **Reset this menu** also go back to these settings.
 - **Reverse to Vanilla:** the game goes back to normal at once. Every slider goes to 1.00x and everything this mod adds is off. Click it again to get your settings back. It is not saved, so the game always starts with it OFF.
 - **Save your presets:** four rows. Each row has a name box, a **Save** button and a **Load** button. Click the box, type a name (up to 24 letters) and press **Enter**. **Save** keeps your sliders in that row. **Load** puts them back. **Load** is grey while the row is empty. While you type, the game's keys are paused.
 
@@ -317,6 +317,8 @@ The menu uses the **Bebas Neue** font. The letters are built into the mod, so yo
 - **More settings are in a file.** `BepInEx/config/local.skaterxl.statsmenu.cfg` has extra settings, and each one has a short explanation. Close the game, open the file with any text editor, change a number and save. The game reads the file when it starts.
 - **A shorter version of these notes is in the menu.** Open **Good to know** in the list. There is also an **About** page.
 - **Short freezes:** if the game stops for a moment now and then, a newer Proton can help.
+- **District One on Linux: the TV video is switched off.** On Linux (Proton), the game can freeze in the map **District One** about a minute after it loads. It seems to be the video on the TV in the office: Proton has trouble playing it. Other maps with videos work fine. So on Linux the mod stops that video in District One only (the TV stays dark). Windows is not changed. If you want the video back, set `SwitchOffOnLinux` to `false` in the `[Video]` part of the config file.
+- **Dreadlocks after tricks and grinds:** the dreadlocks no longer react to the movement of your whole body, only to the breeze, your head and the push at a pop or a landing. That body push pulled them into small triangles right after tricks and grinds. While a trick is going on (the head turns fast or the board flips) they also react less to the breeze and to your head, so they keep swinging gently. In the config file, `DreadsCalmInTricks` in the `[Hair]` part turns the second part off.
 - **Check your download (optional):** the release page can show a SHA-256 "fingerprint" of `SkaterXLStatsMenu.dll`. To compare it, on Windows type `certutil -hashfile SkaterXLStatsMenu.dll SHA256` in a terminal in the folder with the file. On Linux type `sha256sum SkaterXLStatsMenu.dll`. The two must be the same.
 
 # Licence of the Bebas Neue font

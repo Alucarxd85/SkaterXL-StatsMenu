@@ -1,11 +1,22 @@
-// Skater XL Stats Menu v0.12.20 - BepInEx 5 plugin.
+// Skater XL Stats Menu v0.12.21 - BepInEx 5 plugin.
 //
 // A right-side, two-level in-game menu (F9 key; Fn + F9 on laptops) that scales Skater XL's own gameplay settings live.
 // Main list -> pick a category -> a second page opens with the sliders. Blue X (top right) closes it.
 //
 // Every slider is a MULTIPLIER on the value the game started with, so no knowledge of the game's units
-// is needed. 1.00x = stock. Right-click a slider to reset it. The tick mark on each slider is 1.00x.
+// is needed. 1.00x = stock. Right-click a slider to put it back to the recommended value (0.12.21; it was 1.00x). The long tick mark on each slider is 1.00x,
+// a small orange mark shows the recommended value when it is not 1.00x.
 // "Save as default" (Presets) writes BepInEx/config/skaterxl-statsmenu.cfg, which is re-applied on launch.
+//
+// 0.12.21 (0.12.20 plus four things): (1) right-click on a slider and "Reset this menu" go back to the RECOMMENDED value (Stat.Def, from ShippedDefaults), not to 1.00x;
+//    the recommended Flip speed is 2.09 and Scoop speed 1.4 now; Reverse to Vanilla still means 1.00x. (2) Feet and legs: a highlighted warning (feet may go through the board),
+//    "Feet and legs tweaks: ON/OFF", and "Reset this menu" right under it. (3) On Linux (Wine/Proton) the video players of the map District One are switched off (config
+//    [Video] SwitchOffOnLinux, SwitchOffScenes): the freeze there starts a fixed time after the TV video starts. (4) Dreadlocks and ponytails are calmed while a trick is going on
+//    (the head turns fast or the board flips: slower reaction to the skater's movement and to the head's direction, no head sway, no pop push; config Hair/DreadsCalmInTricks);
+//    pieces that came apart are held shorter (0.9 s, nearly still instead of rigid) and the "heat" no longer shortens the leash for good (at most 40 %, and it cools down).
+//    The dreadlocks also no longer get the push of the skater's own body movement (the cloth's world velocity / acceleration scale is 0 for dreadlocks): a test with switches
+//    showed that this push pulled them into triangles after tricks and grinds. The breeze, the head's movement and the push at a pop or a landing are still there.
+//    NOT compiled, NOT tried yet.
 //
 // 0.12.20 (0.12.19 plus a fix): the Board settings sizes also show in the replay editor (it shows a copy of the board): the copy is found and scaled like the board,
 //    and the sizes are written every frame after all other scripts. The base plates are no longer scaled by Board width. NOT compiled, NOT tried yet.
@@ -575,7 +586,7 @@ namespace SkaterXLStatsMenu
     // 0.11.0: the version in one place (the plugin attribute and the menu use it)
     public static class StatsMenuInfo
     {
-        public const string Version = "0.12.20";
+        public const string Version = "0.12.21";
     }
 
     // 0.10.0: runs after every other LateUpdate (execution order 32000), so the camera settings are put on the camera last.
@@ -602,6 +613,7 @@ namespace SkaterXLStatsMenu
             public float Min = 0.25f;
             public float Max = 3f;
             public float Mult = 1f;                     // what the slider edits
+            public float Def = 1f;                      // 0.12.21: the recommended value (ShippedDefaults): right-click and Reset this menu go here; 1 when there is none
             public float Baseline;                      // value the game started with
             public Func<GameplayController, float> Read;
             public Action<GameplayController, float> Write;
@@ -613,7 +625,7 @@ namespace SkaterXLStatsMenu
             }
         }
 
-        private enum ItemKind { Slider, Header, Note, Action, Name, Load }
+        private enum ItemKind { Slider, Header, Note, Action, Name, Load, Warn }
 
         private class Item
         {
@@ -778,6 +790,9 @@ namespace SkaterXLStatsMenu
         private const float HairScale = 0.4f;
         private float hairMove = HairScale;
         private ConfigEntry<bool> dreadCollide;         // dreadlocks collide with invisible shapes at the upper back and neck
+        private ConfigEntry<bool> dreadCalmCfg;         // 0.12.21: dreadlocks and ponytails are calmed while a trick is going on
+        private ConfigEntry<bool> videoOffCfg;          // 0.12.21: Linux: the video players of the maps in videoScenesCfg are stopped
+        private ConfigEntry<string> videoScenesCfg;
         private ConfigEntry<bool> wristCollide;         // sleeve cuffs collide with an invisible shape at each wrist
         private float dreadSwing = 1f;                  // how far the dreadlocks swing (multiplier)
 
@@ -869,10 +884,10 @@ namespace SkaterXLStatsMenu
 
         private bool stylesReady;
         private Font uiFont;
-        private GUIStyle stTitle, stRow, stLabel, stValue, stHeader, stNote, stX, stField, stBtn;
+        private GUIStyle stTitle, stRow, stLabel, stValue, stHeader, stNote, stX, stField, stBtn, stWarn;
         private GUIStyle stVersion, stVersionBlue;       // 0.11.0: the small version text in the lower left corner
         private GUIStyle[] labelSteps, rowSteps, titleSteps; // the same style in smaller sizes, for text that is too long to fit (see FitStyle)
-        private Texture2D texPaper, texBlue, texTrack, texShadow, texRule, texInk, texField, texBlueDark;
+        private Texture2D texPaper, texBlue, texTrack, texShadow, texRule, texInk, texField, texBlueDark, texWarn, texWarnBar;
 
         // 0.9.8: how the menu text looks (set by ApplyFontLook once the font is known), the slot names and the typing / click-through state
         private FontStyle fsMain = FontStyle.BoldAndItalic;
@@ -1194,6 +1209,7 @@ namespace SkaterXLStatsMenu
         private static Item SliderItem(Stat s) { return new Item { Kind = ItemKind.Slider, Stat = s }; }
         private static Item HeaderItem(string t) { return new Item { Kind = ItemKind.Header, Text = () => t }; }
         private static Item NoteItem(Func<string> t) { return new Item { Kind = ItemKind.Note, Text = t }; }
+        private static Item WarnItem(Func<string> t) { return new Item { Kind = ItemKind.Warn, Text = t }; }       // 0.12.21: a highlighted warning (blue box)
         private static Item ActionItem(Func<string> t, Action a) { return new Item { Kind = ItemKind.Action, Text = t, Click = a }; }
         private static Item NameItem(int slot) { return new Item { Kind = ItemKind.Name, Slot = slot }; }      // a row: name box + Save + Load
         private static Item LoadItem(Func<string> t, Action a) { return new Item { Kind = ItemKind.Load, Text = t, Click = a }; }   // a row: a label + a Load button
@@ -1202,9 +1218,27 @@ namespace SkaterXLStatsMenu
         {
             c.Items.Add(ActionItem(() => "Reset this menu", () =>
             {
-                foreach (Stat s in c.Stats) SetMult(s, 1f);
+                foreach (Stat s in c.Stats) SetMult(s, s.Def);          // 0.12.21: the recommended values (it was 1.00x)
                 status = "";
             }));
+        }
+
+        // 0.12.21: every slider remembers its recommended value (the value in ShippedDefaults, kept inside the slider's range; 1 if there is none)
+        private void AssignRecommended()
+        {
+            try
+            {
+                Dictionary<string, float> d = ShippedDefaults();
+                foreach (Stat s in stats)
+                {
+                    float m;
+                    s.Def = d.TryGetValue(s.Label, out m) ? Mathf.Clamp(m, s.Min, s.Max) : 1f;
+                }
+            }
+            catch (Exception ex)
+            {
+                LogOnce("Recommended values", ex);
+            }
         }
 
         // "Pop off grinds" block at the bottom of the Grind settings page
@@ -1286,10 +1320,14 @@ namespace SkaterXLStatsMenu
             Category style = new Category { Title = StyleGroup };
             style.Stats = stats.FindAll(s => s.Group == StyleGroup);
             style.Items.Add(HeaderItem("Foot position"));
+            style.Items.Add(WarnItem(() =>
+                "Careful: these settings can make your feet go through the board, or catch on it, when you land. " +
+                "If that happens, click \"Reset this menu.\""));
             style.Items.Add(NoteItem(() =>
                 "Where your feet stand on the board. 1.00x is the game's own stance. " +
                 "The front foot is the one closer to the nose, whichever way you stand."));
-            style.Items.Add(ActionItem(() => "Foot and leg tweaks: " + (styleEnabled.Value ? "ON" : "OFF"), ToggleStyle));
+            style.Items.Add(ActionItem(() => "Feet and legs tweaks: " + (styleEnabled.Value ? "ON" : "OFF"), ToggleStyle));
+            AddResetRow(style);                                     // 0.12.21: right under the on/off button (it was at the bottom of the page)
             style.Items.Add(SliderItem(Find("Nose foot position")));
             style.Items.Add(SliderItem(Find("Tail foot position")));
             style.Items.Add(HeaderItem("Flips and shuvits"));
@@ -1303,7 +1341,6 @@ namespace SkaterXLStatsMenu
             style.Items.Add(SliderItem(Find("Leg steeze tweak speed")));
             style.Items.Add(SliderItem(Find("Animation tweak speed")));
             style.Items.Add(NoteItem(() => StyleStatus()));
-            AddResetRow(style);
             categories.Add(style);
 
             // Animation: body, plus the experimental clothing physics
@@ -1352,7 +1389,7 @@ namespace SkaterXLStatsMenu
             Category camCat = new Category { Title = "Camera" };
             camCat.Stats = stats.FindAll(s => s.Group == "Camera");
             camCat.Items.Add(NoteItem(() =>
-                "Moves and zooms the camera, and adds a camera light. The middle of each slider is the game's own camera. Right-click a slider to put it back there."));
+                "Moves and zooms the camera, and adds a camera light. The long black mark on each slider is the game's own camera. Right-click a slider to put it back to the recommended value."));
             camCat.Items.Add(HeaderItem("Move and zoom"));
             camCat.Items.Add(SliderItem(Find("Camera up / down")));
             camCat.Items.Add(SliderItem(Find("Camera left / right")));
@@ -1392,7 +1429,7 @@ namespace SkaterXLStatsMenu
             tdc.Items.Add(NoteItem(() => TodStatus()));
             tdc.Items.Add(ActionItem(() => "Reset this menu", () =>
             {
-                foreach (Stat s in tdc.Stats) SetMult(s, 1f);
+                foreach (Stat s in tdc.Stats) SetMult(s, s.Def);
                 SetTod(Tod.Default);
             }));
             categories.Add(tdc);
@@ -1402,7 +1439,7 @@ namespace SkaterXLStatsMenu
             pre.Items.Add(ActionItem(() => "Save as default", SaveDefault));
             pre.Items.Add(NoteItem(() => "Your default settings load by themselves every time the game starts."));
             pre.Items.Add(LoadItem(() => "Recommended settings", LoadRecommended));
-            pre.Items.Add(NoteItem(() => "The mod maker's own settings. Press Load, then Save as default to keep them."));
+            pre.Items.Add(NoteItem(() => "The mod maker's own settings. Press Load, then Save as default to keep them. Right-click on a slider and Reset this menu also go back to these settings."));
             pre.Items.Add(ActionItem(() => "Reverse to Vanilla: " + (vanilla ? "ON" : "OFF"), ToggleVanilla));
             pre.Items.Add(NoteItem(() =>
                 "ON: every slider goes back to 1.00x and everything this mod adds is switched off, so the game plays like normal. " +
@@ -1459,6 +1496,10 @@ namespace SkaterXLStatsMenu
             goodCat.Items.Add(NoteItem(() =>
                 "In the Edit skater menu, on loading screens and in pauses, the mod switches itself off. It comes back a few seconds later. " +
                 "This keeps the game from crashing."));
+            goodCat.Items.Add(HeaderItem("District One on Linux"));
+            goodCat.Items.Add(NoteItem(() =>
+                "On Linux (Proton) the game can freeze in the map District One about a minute after it loads. It seems to be the video on the TV in the office, which Proton " +
+                "has trouble playing. So on Linux the mod switches that video off in District One only. Other maps and Windows are not changed."));
             goodCat.Items.Add(HeaderItem("More settings"));
             goodCat.Items.Add(NoteItem(() =>
                 "More settings are in BepInEx/config/local.skaterxl.statsmenu.cfg. Each one has a short explanation. Close the game before you edit it."));
@@ -1607,6 +1648,17 @@ namespace SkaterXLStatsMenu
             dreadsMove = Config.Bind("Hair", "DreadsMove", true,
                 "Off: dreadlocks stay completely still. On: the dreadlocks swing on both sides of the head and at the back, " +
                 "kept out of the upper back and neck by invisible shapes. Toggle it from the Animation menu.");
+            videoOffCfg = Config.Bind("Video", "SwitchOffOnLinux", true,
+                "On Linux (Proton / Wine) the game can freeze in the map District One about a minute after it loads. It starts a fixed time after the video on the TV in the office starts: " +
+                "Proton has trouble playing it. On: the mod stops the video players of the maps in SwitchOffScenes (the TV stays dark). Off: nothing is stopped. " +
+                "Windows is never changed.");
+            videoScenesCfg = Config.Bind("Video", "SwitchOffScenes", "District_One_",
+                "Comma-separated scene (map) names whose video players are stopped on Linux. Case does not matter; the name of the map's scene is in LogOutput.log (\"Scene: ... was loaded\").");
+            try { UnityEngine.SceneManagement.SceneManager.sceneLoaded += VideoSceneLoaded; }
+            catch (Exception ex) { LogOnce("Video hook", ex); }
+            dreadCalmCfg = Config.Bind("Hair", "DreadsCalmInTricks", true,
+                "On: while a trick is going on (the head turns fast or the board flips) the dreadlocks and ponytails react less to the skater's movement and to the way the head turns, " +
+                "so they keep swinging gently instead of tearing into small triangles. Off: they react as before.");
             dreadCollide = Config.Bind("Hair", "DreadCollision", true,
                 "Dreadlocks collide with invisible shapes at the upper back and neck, so they do not sink into the " +
                 "skater. Turn it off if the dreadlocks look stuck on one side. Toggle it from the Animation menu.");
@@ -1660,6 +1712,7 @@ namespace SkaterXLStatsMenu
             self = this;
 
             BuildStats();
+            AssignRecommended();
             BuildMenu();
             saved = ReadFile(SavePath);
             if (saved == null)
@@ -1806,9 +1859,9 @@ namespace SkaterXLStatsMenu
 
         private string StyleStatus()
         {
-            if (!stylePatched) return "Foot and leg tweaks are not working in this version of the game.";
-            if (sStyleErrors >= 10) return "Foot and leg tweaks turned themselves off after some errors. Details are in LogOutput.log.";
-            return "Foot and leg tweaks are working." + (steezePatched && sSameSteeze ? " The same steeze is used in both stances." : "");
+            if (!stylePatched) return "Feet and legs tweaks are not working in this version of the game.";
+            if (sStyleErrors >= 10) return "Feet and legs tweaks turned themselves off after some errors. Details are in LogOutput.log.";
+            return "Feet and legs tweaks are working." + (steezePatched && sSameSteeze ? " The same steeze is used in both stances." : "");
         }
 
         // Kept in its own method so that a missing 0Harmony.dll is caught by the try/catch here instead of breaking Awake.
@@ -2233,6 +2286,8 @@ namespace SkaterXLStatsMenu
         private void Update()
         {
             DebugTick();
+            try { VideoTick(); }
+            catch (Exception ex) { LogOnce("Video switch-off", ex); }
             try { UpdateSceneHold(); }
             catch (Exception ex) { LogOnce("Switching off by scene", ex); }
             try { UpdateGraveyard(); }
@@ -2297,7 +2352,7 @@ namespace SkaterXLStatsMenu
                 {
                     s.Baseline = s.Read(c);
                     float m;
-                    s.Mult = !vanilla && saved.TryGetValue(s.Label, out m) ? Mathf.Clamp(m, s.Min, s.Max) : 1f;
+                    s.Mult = vanilla ? 1f : (saved.TryGetValue(s.Label, out m) ? Mathf.Clamp(m, s.Min, s.Max) : s.Def);
                 }
                 try
                 {
@@ -4485,12 +4540,13 @@ namespace SkaterXLStatsMenu
 
         // ---------------------------------------------------------------- persistence / presets
         // 0.9.8: what a fresh install starts with (the author's own settings). A saved default file (Presets > Save as default) replaces all of it.
+        // 0.12.21: the same values are what right-click on a slider and "Reset this menu" go back to (Stat.Def, see AssignRecommended).
         private static Dictionary<string, float> ShippedDefaults()
         {
             string[] lines =
             {
                 "Gravity=1.54", "Body spin speed=5", "Pump force=1.34", "Auto-pump force=1.14", "Push force=1.09", "Top push speed=1.47",
-                "Pop force=0.95", "High pop force=0.97", "Body lift on pop=1", "Flip speed=1.6", "Board forward flip=0.49", "Scoop speed=1.22",
+                "Pop force=0.95", "High pop force=0.97", "Body lift on pop=1", "Flip speed=2.09", "Board forward flip=0.49", "Scoop speed=1.4",
                 "Shuv-it speed=1.18", "Double shuv-it speed=1.08", "Grind friction (dynamic)=1.36", "Grind friction (static)=1",
                 "Grind speed damping=1.86", "Sideways pop strength=0", "Stick threshold=2", "Front truck tightness=0.92",
                 "Back truck tightness=0.92", "Front truck damping=1", "Back truck damping=1", "Nose foot position=1", "Tail foot position=1",
@@ -4500,7 +4556,8 @@ namespace SkaterXLStatsMenu
                 "Camera left / right=1", "Camera zoom=0.97", "Camera light brightness=1", "Body lean in turns=0.96",
                 "Cloth wind=3", "Cloth flutter=3", "Cloth speed effect=3", "Cloth front protection=1.15", "Cloth sleeve clearance=1",
                 "Collision shape size=1", "Hem push-out=1", "Hair motion=0.6", "Dreadlock swing=2", "Cloth looseness=1",
-                "Pants motion=0.06", "Cloth stiffness=0", "Cloth damping=0", "Cloth reaction to movement=0"
+                "Pants motion=0.06", "Cloth stiffness=0", "Cloth damping=0", "Cloth reaction to movement=0",
+                "Wheel size=1", "Board width=1", "Truck width=1"
             };
             var d = new Dictionary<string, float>();
             foreach (string line in lines)
@@ -4632,7 +4689,7 @@ namespace SkaterXLStatsMenu
             foreach (Stat s in stats)
             {
                 float m;
-                s.Mult = d.TryGetValue(s.Label, out m) ? Mathf.Clamp(m, s.Min, s.Max) : 1f;
+                s.Mult = d.TryGetValue(s.Label, out m) ? Mathf.Clamp(m, s.Min, s.Max) : s.Def;
                 s.Apply(gc);
             }
             status = "Loaded " + SlotLabel(n) + ".";
@@ -4647,7 +4704,7 @@ namespace SkaterXLStatsMenu
             foreach (Stat s in stats)
             {
                 float m;
-                s.Mult = d.TryGetValue(s.Label, out m) ? Mathf.Clamp(m, s.Min, s.Max) : 1f;
+                s.Mult = d.TryGetValue(s.Label, out m) ? Mathf.Clamp(m, s.Min, s.Max) : s.Def;
                 s.Apply(gc);
             }
             status = "Recommended settings loaded. Press Save as default to keep them.";
@@ -4881,6 +4938,13 @@ namespace SkaterXLStatsMenu
             public int SpikeResets;                     // 0.9.5: how often the cloth was re-created (off/on) by the spike guard; after 2 only settles are done
             public bool NbSkip;                         // hair too big for the neighbour lists
             public float ShapesOffUntil;                // swinging hair: the body shapes are taken off until this time (see NoteSwingTrouble)
+            public Quaternion CalmRot;                  // 0.12.21: swinging hair: the head bone's turn at the last frame
+            public bool CalmHaveRot;
+            public float CalmAng;                       // how fast the head turns, in degrees per second (smoothed)
+            public float Calm;                          // 0..1: a trick is going on (the head turns fast or the board flips): see UpdateTrickCalm
+            public int CalmLevel;                       // Calm in four steps (0..3); the cloth settings follow it (ApplyClothSettings)
+            public int CalmLogs;
+            public int ShardEvents;                     // how many times pieces were found pulled apart (the log shows the first ten, then every tenth)
             public float TroubleAt;
             public int Trouble;
             public float NextSpikeCheck;
@@ -6319,6 +6383,23 @@ namespace SkaterXLStatsMenu
             float tWander = 0.9f * Mathf.Min(1.5f, clothFlutter) * Mathf.Lerp(0.3f, 1f, rip);
             float tScale = 1.6f * clothWind * speed01;
 
+            // 0.12.21: how hard the board turns in the air (a kickflip, a shuvit): the dreadlocks are calmed by it (UpdateTrickCalm). A plain ollie's own turn is under 2.5 rad/s.
+            float boardSpin = 0f;
+            try
+            {
+                PlayerData pd = gc != null ? gc.playerData : null;
+                if (pd != null)                                         // BoardData and its rigidbody data are structs: no null checks
+                {
+                    PlayerStateEnum pst = pd.currentState;
+                    if (pst == PlayerStateEnum.Pop || pst == PlayerStateEnum.InAir || pst == PlayerStateEnum.Release)
+                    {
+                        float av = pd.board.boardRigidbody.angularVelocity.magnitude;
+                        if (!float.IsNaN(av) && !float.IsInfinity(av)) boardSpin = av;
+                    }
+                }
+            }
+            catch (Exception) { boardSpin = 0f; }
+
             foreach (ClothEntry e in clothed.Values)
             {
                 if (e.Sim == null || !e.Sim.enabled) continue;
@@ -6328,6 +6409,8 @@ namespace SkaterXLStatsMenu
                     Vector3 hairWind = wind * 1.2f;
                     if (e.Swing && e.Rend != null)
                     {
+                        UpdateTrickCalm(e, boardSpin);                      // 0.12.21: 0 = rolling, 1 = a hard trick (the head turns fast or the board flips)
+                        float calm = e.Calm;
                         // Dreadlocks are blown straight back from the HEAD, whichever way the head is turned: the skater
                         // rides sideways and looks along the line of travel, so neither the real wind nor the torso's back
                         // is "behind the head", and one side of the dreadlocks was pushed against the neck while the other
@@ -6361,7 +6444,7 @@ namespace SkaterXLStatsMenu
                             // so the push now sweeps from side to side (about 35 degrees each way) and up and down a little, like the
                             // wandering push the shirts get, instead of one steady push that parked them
                             Vector3 goal = (backDir * (flat * breathe) + acrossHead * ((n3 - 0.5f) * 2f * flat) + Vector3.up * ((n4 - 0.5f) * 1.4f * flat) + new Vector3(0f, wind.y, 0f)) * 1.2f;
-                            float kw = 1f - Mathf.Exp(-7f * Time.deltaTime);
+                            float kw = 1f - Mathf.Exp(-Mathf.Lerp(7f, 2.5f, calm) * Time.deltaTime);      // 0.12.21: the push turns with the head more slowly in a trick
                             e.WindSm = e.WindHave ? Vector3.Lerp(e.WindSm, goal, kw) : goal;
                             e.WindHave = true;
                             hairWind = e.WindSm;
@@ -6370,14 +6453,14 @@ namespace SkaterXLStatsMenu
                         // plus a swing from the head's own movement (leaning, ducking, turning), which the cloth does not
                         // see because the hair's transform does not move with the head; it pushes every dreadlock the
                         // same way, whichever side of the head it hangs on
-                        hairWind += HeadSway(e) * 0.7f;                     // 0.8.7: 0.7 of it: it used to be as strong as the wind and turned it around
+                        hairWind += HeadSway(e) * (0.7f * (1f - calm));     // 0.8.7: 0.7 of it: it used to be as strong as the wind and turned it around; 0.12.21: none of it in a trick
 
                         // Gravity for the dreadlocks: they swing against the skater's up-and-down acceleration. A pop pushes
                         // them down, free fall in the air lets them float up, a landing slams them down. Small bumps in the
                         // road (under 1.5 m/s^2) are ignored. The wind above already drags them down on the way up and
                         // lifts them on the way down; this is the sharper part at the pop, the apex and the landing.
                         float accMag = Mathf.Max(0f, Mathf.Abs(clothAccY) - 1.5f);
-                        hairWind.y += Mathf.Clamp(-Mathf.Sign(clothAccY) * accMag * 0.5f, -6f, 6f);
+                        hairWind.y += Mathf.Clamp(-Mathf.Sign(clothAccY) * accMag * 0.5f, -6f, 6f) * (1f - 0.7f * calm);       // 0.12.21: less of it in a trick
 
                         // 0.8.6: gravity. Nothing used to pull the dreadlocks back down, so after a few minutes they lay against each
                         // other where the last gust had left them. 0.8.7: a quarter of Physics.gravity (it was half, which pressed them
@@ -6385,8 +6468,8 @@ namespace SkaterXLStatsMenu
                         hairWind.y -= Mathf.Clamp(0.25f * Mathf.Abs(Physics.gravity.y), 1f, 4f);
 
                         // 0.9.0: a hard move (a flip, a bail, a landing) must not throw the strands about: the push is held to 9 m/s^2
-                        if (hairWind.sqrMagnitude > 81f) hairWind = hairWind.normalized * 9f;
-
+                        float hairCap = Mathf.Lerp(9f, 5.5f, calm);        // 0.12.21: a trick: held to 5.5 m/s^2 at the most
+                        if (hairWind.sqrMagnitude > hairCap * hairCap) hairWind = hairWind.normalized * hairCap;
                         if (e.DiagLogged < 4 && speed01 > 0.35f && Time.time - e.DiagTime > 4f)
                         {
                             e.DiagLogged++;
@@ -7267,6 +7350,53 @@ namespace SkaterXLStatsMenu
             return !nm.Contains("long");
         }
 
+        // 0.12.21: dreadlocks and ponytails in tricks. Log of 12-06: they swing well while rolling, but in a trick (the head turns fast, the board flips)
+        // pieces were pulled apart (small triangles, up to 13 pairs and 4 cm at once), were put back and held rigid, and the "heat" that followed
+        // shortened their leash for good. Here a trick is noticed (the head bone turns faster than about 240 degrees per second, or the board in the air turns
+        // faster than about 2.5 rad/s) and "calm" goes up quickly (about 0.2 s) and down slowly (about 1.2 s). While it is up, UpdateClothWind takes the head
+        // sway and most of the pop push away and turns the blow-back with the head more slowly, and ApplyClothSettings lets the hair feel less of the
+        // body's movement. Rolling is not changed (calm is 0).
+        private void UpdateTrickCalm(ClothEntry e, float boardSpin)
+        {
+            float dt = Time.deltaTime;
+            if (dt < 0.0001f || dt > 0.25f) return;
+            if (dreadCalmCfg == null || !dreadCalmCfg.Value)
+            {
+                e.Calm = 0f;
+                if (e.CalmLevel != 0) { e.CalmLevel = 0; e.DirDirty = true; }
+                return;
+            }
+            float headSpin = 0f;
+            if (e.DriveBone != null)
+            {
+                Quaternion q = e.DriveBone.rotation;
+                if (e.CalmHaveRot)
+                {
+                    float ang = Quaternion.Angle(e.CalmRot, q);
+                    if (ang < 60f) headSpin = ang / dt;                 // more than 60 degrees in one frame is a jump (a respawn), not a turn
+                }
+                e.CalmRot = q;
+                e.CalmHaveRot = true;
+            }
+            e.CalmAng = Mathf.Lerp(e.CalmAng, headSpin, 1f - Mathf.Exp(-12f * dt));
+            float want = Mathf.Max(Smooth(240f, 520f, e.CalmAng), Smooth(2.5f, 6f, boardSpin));
+            if (want >= e.Calm) e.Calm = Mathf.Min(want, e.Calm + dt * 6f);
+            else e.Calm = Mathf.Max(want, e.Calm - dt * 0.8f);
+            int lvl = Mathf.Clamp(Mathf.RoundToInt(e.Calm * 3f), 0, 3);
+            if (lvl != e.CalmLevel)
+            {
+                if (lvl >= 2 && e.CalmLevel < 2 && e.CalmLogs < 8)
+                {
+                    e.CalmLogs++;
+                    Logger.LogInfo(string.Format(CultureInfo.InvariantCulture,
+                        "Dreads: {0}: a trick is going on (the head turns {1:0} degrees per second, the board {2:0.0} rad/s): the hair is calmed (step {3} of 3).",
+                        e.Name, e.CalmAng, boardSpin, lvl));
+                }
+                e.CalmLevel = lvl;
+                e.DirDirty = true;                                      // ApplyClothSettings writes the new settings (within a quarter of a second)
+            }
+        }
+
         // How the head moves relative to the hair's own transform (leaning, ducking, turning), as an acceleration that
         // pushes the dreadlocks the other way. The cloth already feels the hair's transform moving; this is the rest.
         private Vector3 HeadSway(ClothEntry e)
@@ -7453,18 +7583,8 @@ namespace SkaterXLStatsMenu
         private void EnsureHeat(ClothEntry e, int n)
         {
             if (e.Heat != null && e.Heat.Length == n) return;
-            string key = e.Name + "#" + n;
-            float[] mem;
-            if (heatMemory.TryGetValue(key, out mem) && mem != null && mem.Length == n)
-            {
-                e.Heat = mem;
-                e.DirDirty = true;
-            }
-            else
-            {
-                e.Heat = new float[n];
-                heatMemory[key] = e.Heat;
-            }
+            // 0.12.21: only used by swinging hair, and its heat is no longer remembered between respawns and maps (it shortened the leash of strands for the whole session)
+            e.Heat = new float[n];
         }
 
         // 0.8.8: dreadlocks and ponytails, every 0.6 s. (1) A particle that has gone to "not a number" or far away makes the whole cloth
@@ -7523,11 +7643,11 @@ namespace SkaterXLStatsMenu
                         if (s <= 0.02f) continue;
                         if (s > worst) worst = s;
                         pairs++;
-                        su[i] = now + 1.2f;
-                        su[j] = now + 1.2f;
+                        su[i] = now + 0.9f;                                         // 0.12.21: 0.9 s (it was 1.2 s)
+                        su[j] = now + 0.9f;
                     }
                 }
-                if (pairs > 0) NoteSwingTrouble(e, now);
+                if (pairs > 0 && e.Calm < 0.1f) NoteSwingTrouble(e, now);        // 0.12.21: pieces torn by a trick do not count against the body shapes
                 if (pairs > n / 8)
                 {
                     if (e.SwingResets < 8)
@@ -7548,20 +7668,23 @@ namespace SkaterXLStatsMenu
                 for (int i = 0; i < n; i++)
                 {
                     float h = hp[i];
-                    if (su[i] > now + 1.1f) h = Mathf.Min(8f, h + 1f);              // pulled apart just now
-                    else if (h > 0f && h < 3f) h *= 0.985f;
+                    // 0.12.21: heat is only added when it was not a trick that pulled the piece apart, is at most 4, and always cools down (it used to reach 8 and stay
+                    // for good, which shortened the leash of those strands by up to 85 %: "the dreadlocks stop moving")
+                    if (su[i] > now + 0.8f) { if (e.Calm < 0.1f) h = Mathf.Min(4f, h + 1f); }   // pulled apart just now
+                    else if (h > 0f) h *= 0.97f;
                     hp[i] = h;
                 }
                 if (pairs > 0)
                 {
                     e.SnapLeash = true;
                     e.DirDirty = true;
-                    if (e.ShardLogs < 10)
+                    e.ShardEvents++;
+                    if (e.ShardLogs < 10 || e.ShardEvents % 10 == 0)
                     {
                         e.ShardLogs++;
                         Logger.LogInfo(string.Format(CultureInfo.InvariantCulture,
-                            "Cloth: {0}: {1} pairs of particles were pulled apart (the worst {2:0.0} cm more than they should be); they were put back and held for 1.2 s.",
-                            e.Name, pairs, worst * 100f));
+                            "Cloth: {0}: {1} pairs of particles were pulled apart (the worst {2:0.0} cm more than they should be); they were put back and held nearly still for 0.9 s (event {3}, trick calm {4:0.0}).",
+                            e.Name, pairs, worst * 100f, e.ShardEvents, e.Calm));
                     }
                 }
                 else if (expired > 0)
@@ -8019,6 +8142,17 @@ namespace SkaterXLStatsMenu
                     // that were pushed hard kinked at the tip into small triangles
                     bend = e.Pony ? 0.9f : (e.Swing ? 0.6f : 0.3f); damp = e.Pony ? 0.5f : (e.Swing ? 0.45f : 0.35f);
                     velScale = e.Swing ? 0.45f : 0.6f; accScale = e.Swing ? 0.5f : 1f;       // 0.9.1: a ponytail is a stiff rope (bending 0.9, damping 0.5)
+                    // 0.12.21: dreadlocks do not see the movement of the skater's body at all (both scales 0). Test of 12-06: with this push the strands were pulled into
+                    // triangles right after tricks and grinds (the body's speed and acceleration change a lot there) and stayed stuck; with it off they were fine. The breeze,
+                    // the head's movement (HeadSway) and the push at a pop or a landing (UpdateClothWind) still move them. Ponytails are not changed.
+                    if (e.Dreads) { velScale = 0f; accScale = 0f; }
+                    else if (e.Swing && e.CalmLevel > 0)
+                    {
+                        // 0.12.21: while a trick is going on the hair hardly reacts to the movement of the skater's body (down to 0.2 of it at the full step)
+                        float calmK = 1f - 0.8f * e.CalmLevel / 3f;
+                        velScale *= calmK;
+                        accScale *= calmK;
+                    }
                 }
                 else
                 {
@@ -8098,8 +8232,9 @@ namespace SkaterXLStatsMenu
                 if (ease && !first && !settle)
                 {
                     float d = next - cur;
-                    if (d > step) { next = cur + step; more = true; }
-                    else if (d < -step && !(snap && next < 0.001f)) { next = cur - step; more = true; }
+                    float up = e.Swing ? 0.024f : step;                         // 0.12.21: swinging hair gets its leash back twice as fast after pieces were held
+                    if (d > up) { next = cur + up; more = true; }
+                    else if (d < -step && !(snap && next < 0.02f)) { next = cur - step; more = true; }
                 }
                 float change = Mathf.Abs(next - cur);
                 if (change > biggest) biggest = change;
@@ -8665,8 +8800,8 @@ namespace SkaterXLStatsMenu
                     ? 0.85f + 0.3f * Mathf.PerlinNoise(e.SideN[i] * 3f + 20.3f, e.Depth[i] * 2f + 31.7f)
                     : 1f;
                 float tgt = Mathf.Min(e.Swing ? 0.065f : 0.08f, w * vary * e.Reach * hairMove * boost);       // never more than 8 cm (6.5 for swinging hair)
-                if (heatH != null) tgt *= 1f - 0.85f * Smooth(2f, 6f, heatH[i]);
-                if (shard != null && shard[i] > nowS) tgt = 0f;
+                if (heatH != null) tgt *= 1f - 0.4f * Smooth(1.5f, 4f, heatH[i]);             // 0.12.21: at most 40 % shorter (it was 85 %)
+                if (shard != null && shard[i] > nowS) tgt *= 0.12f;                            // 0.12.21: nearly still (it was 0: rigid)
                 e.Target[i] = tgt;
             }
         }
@@ -8996,6 +9131,8 @@ namespace SkaterXLStatsMenu
             if (texInk == null) texInk = MakeTex(Ink);
             if (texField == null) texField = MakeTex(new Color(1f, 1f, 1f, 0.92f));
             if (texBlueDark == null) texBlueDark = MakeTex(new Color(0.08f, 0.33f, 0.80f, 1f));      // 0.9.10: a button under the mouse (the X when pressed)
+            if (texWarn == null) texWarn = MakeTex(new Color(0.80f, 0.89f, 1f, 1f));                 // 0.12.21: the warning box (light blue)
+            if (texWarnBar == null) texWarnBar = MakeTex(new Color(0.95f, 0.55f, 0.05f, 1f));        // 0.12.21: its bar, and the mark of the recommended value on a slider
 
             stTitle = MakeStyle(38, FontStyle.BoldAndItalic, Ink, TextAnchor.MiddleLeft, false);
             stRow = MakeStyle(32, FontStyle.BoldAndItalic, Ink, TextAnchor.MiddleLeft, false);
@@ -9003,6 +9140,7 @@ namespace SkaterXLStatsMenu
             stValue = MakeStyle(22, FontStyle.BoldAndItalic, Blue, TextAnchor.MiddleRight, false);
             stHeader = MakeStyle(20, FontStyle.BoldAndItalic, Grey, TextAnchor.MiddleLeft, false);
             stNote = MakeStyle(20, FontStyle.Italic, Grey, TextAnchor.UpperLeft, true);
+            stWarn = MakeStyle(20, FontStyle.BoldAndItalic, new Color(0.05f, 0.24f, 0.60f, 1f), TextAnchor.UpperLeft, true);
             // 0.7.0: smaller copies for long names; the largest one that fits is used (slider names and list rows were cut off)
             labelSteps = new GUIStyle[]
             {
@@ -10039,6 +10177,185 @@ namespace SkaterXLStatsMenu
             finally { System.Threading.Interlocked.Exchange(ref dbgBusy, 0); }
         }
 
+        // ---------------------------------------------------------------- 0.12.21: video players off in District One on Linux
+        // The freeze in District One under Proton: a wait that never ends starts a fixed time (about 79 s) after the video on the TV in the office starts (the video
+        // decoders of Wine are loaded at that moment). The other maps with videos run fine. So on Wine / Proton the video players of the maps in Video/SwitchOffScenes
+        // are stopped and disabled. Nothing is done on Windows. The VideoPlayer type is looked up by name, so a game without the video module still builds and runs.
+        [System.Runtime.InteropServices.DllImport("ntdll.dll", EntryPoint = "wine_get_version", CallingConvention = System.Runtime.InteropServices.CallingConvention.Cdecl)]
+        private static extern IntPtr WineGetVersionNative();
+
+        private static int wineState;                       // 0 = not looked at yet, 1 = Wine / Proton, 2 = Windows
+        private static string wineInfo = "";
+        private static Type videoPlayerType;
+        private static bool videoTypeTried;
+        private float videoNext;
+        private float videoFastUntil;
+        private int videoLogs;
+        private bool videoWineLogged;
+        private bool videoNoTypeLogged;
+
+        private static bool OnWine()
+        {
+            if (wineState != 0) return wineState == 1;
+            bool wine = false;
+            try
+            {
+                IntPtr p = WineGetVersionNative();
+                wine = true;
+                try { wineInfo = "Wine " + System.Runtime.InteropServices.Marshal.PtrToStringAnsi(p); }
+                catch (Exception) { wineInfo = "Wine"; }
+            }
+            catch (Exception)
+            {
+                wine = false;                               // no wine_get_version in ntdll.dll: a real Windows (or a Wine that hides it: the variables below)
+            }
+            if (!wine)
+            {
+                try
+                {
+                    if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("STEAM_COMPAT_DATA_PATH")) ||
+                        !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WINEPREFIX")) ||
+                        !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("PROTON_VERSION")))
+                    {
+                        wine = true;
+                        wineInfo = "Proton (found by its variables)";
+                    }
+                }
+                catch (Exception) { }
+            }
+            wineState = wine ? 1 : 2;
+            return wine;
+        }
+
+        private static string VideoNorm(string s)
+        {
+            return s == null ? "" : s.Trim().Trim('_', ' ').ToLowerInvariant();
+        }
+
+        // is this scene one of the maps whose videos are stopped (Video/SwitchOffScenes)?
+        private bool VideoSceneListed(string sceneName)
+        {
+            if (videoScenesCfg == null || string.IsNullOrEmpty(videoScenesCfg.Value)) return false;
+            string me = VideoNorm(sceneName);
+            if (me.Length == 0) return false;
+            string[] words = videoScenesCfg.Value.Split(new char[] { ',' });
+            for (int i = 0; i < words.Length; i++)
+            {
+                string w = VideoNorm(words[i]);
+                if (w.Length > 0 && w == me) return true;
+            }
+            return false;
+        }
+
+        private bool VideoWanted()
+        {
+            if (videoOffCfg == null || !videoOffCfg.Value) return false;
+            if (!OnWine()) return false;
+            if (!videoWineLogged)
+            {
+                videoWineLogged = true;
+                Logger.LogInfo("Video: running on " + wineInfo + "; the video players of the maps in Video/SwitchOffScenes (" +
+                               (videoScenesCfg != null ? videoScenesCfg.Value : "") + ") are stopped.");
+            }
+            return true;
+        }
+
+        private void VideoSceneLoaded(UnityEngine.SceneManagement.Scene scene, UnityEngine.SceneManagement.LoadSceneMode mode)
+        {
+            try
+            {
+                if (!VideoSceneListed(scene.name) || !VideoWanted()) return;
+                videoFastUntil = Time.unscaledTime + 40f;           // look every second for the first 40 s: the TV may start its video a little after the map
+                videoNext = 0f;
+                VideoSwitchOff("the map was loaded");
+            }
+            catch (Exception ex)
+            {
+                LogOnce("Video switch-off (map loaded)", ex);
+            }
+        }
+
+        private void VideoTick()
+        {
+            float now = Time.unscaledTime;
+            if (now < videoNext) return;
+            videoNext = now + (now < videoFastUntil ? 1f : 5f);
+            if (videoOffCfg == null || !videoOffCfg.Value) return;
+            bool listed = false;
+            int count = UnityEngine.SceneManagement.SceneManager.sceneCount;
+            for (int i = 0; i < count; i++)
+            {
+                UnityEngine.SceneManagement.Scene s = UnityEngine.SceneManagement.SceneManager.GetSceneAt(i);
+                if (s.IsValid() && VideoSceneListed(s.name)) { listed = true; break; }
+            }
+            if (!listed || !VideoWanted()) return;
+            VideoSwitchOff("a look at the map");
+        }
+
+        private static Type VideoPlayerType()
+        {
+            if (videoTypeTried) return videoPlayerType;
+            videoTypeTried = true;
+            try
+            {
+                videoPlayerType = Type.GetType("UnityEngine.Video.VideoPlayer, UnityEngine.VideoModule", false);
+                if (videoPlayerType == null)
+                {
+                    foreach (System.Reflection.Assembly a in AppDomain.CurrentDomain.GetAssemblies())
+                    {
+                        Type t = a.GetType("UnityEngine.Video.VideoPlayer", false);
+                        if (t != null) { videoPlayerType = t; break; }
+                    }
+                }
+            }
+            catch (Exception) { videoPlayerType = null; }
+            return videoPlayerType;
+        }
+
+        private void VideoSwitchOff(string why)
+        {
+            Type vt = VideoPlayerType();
+            if (vt == null)
+            {
+                if (!videoNoTypeLogged) { videoNoTypeLogged = true; Logger.LogInfo("Video: the game has no VideoPlayer type; nothing to stop."); }
+                return;
+            }
+            UnityEngine.Object[] all = UnityEngine.Object.FindObjectsOfType(vt);
+            if (all == null || all.Length == 0) return;
+            System.Reflection.MethodInfo stop = vt.GetMethod("Stop", Type.EmptyTypes);
+            System.Reflection.PropertyInfo playing = vt.GetProperty("isPlaying");
+            System.Reflection.PropertyInfo onAwake = vt.GetProperty("playOnAwake");
+            System.Reflection.PropertyInfo urlProp = vt.GetProperty("url");
+            System.Reflection.PropertyInfo clipProp = vt.GetProperty("clip");
+            for (int i = 0; i < all.Length; i++)
+            {
+                Behaviour b = all[i] as Behaviour;
+                if (b == null) continue;
+                bool wasPlaying = false;
+                try { if (playing != null) wasPlaying = (bool)playing.GetValue(b, null); } catch (Exception) { }
+                if (!b.enabled && !wasPlaying) continue;            // already off
+                try { if (onAwake != null) onAwake.SetValue(b, false, null); } catch (Exception) { }
+                try { if (stop != null) stop.Invoke(b, null); } catch (Exception) { }
+                b.enabled = false;
+                if (videoLogs < 8)
+                {
+                    videoLogs++;
+                    string what = "";
+                    try
+                    {
+                        object u = urlProp != null ? urlProp.GetValue(b, null) : null;
+                        object c = clipProp != null ? clipProp.GetValue(b, null) : null;
+                        if (u != null && u.ToString().Length > 0) what = ", url " + u;
+                        else if (c != null) what = ", clip " + c;
+                    }
+                    catch (Exception) { }
+                    string place = "?";
+                    try { place = PathOf(b.transform); } catch (Exception) { }
+                    Logger.LogInfo("Video: stopped and switched off a video player (" + why + "; it " + (wasPlaying ? "was playing" : "was not playing yet") + "): " + place + what + ".");
+                }
+            }
+        }
+
         // ---------------------------------------------------------------- 0.11.0: updates
         // The mod only READS: one request to GitHub for the latest release. It uses the tag as the version number and the release notes as text.
         // It never opens a link from the answer (the download page is fixed here) and never downloads or installs anything.
@@ -10048,10 +10365,11 @@ namespace SkaterXLStatsMenu
 
         // what is new in the recent versions, in plain words (the newest first); older ones are on the download page
         private const string UpdateChangelog =
+            "0.12.21: Right-click and Reset this menu now go back to the recommended settings. Feet and legs has a warning, and its Reset button is at the top. " +
+            "Dreadlocks no longer pull into triangles after tricks and grinds. On Linux, the TV video in District One is switched off, because it can freeze the game there.\n" +
             "0.12.20: The board sizes now also show in the replay editor.\n" +
             "0.12.19: New page Board settings: the trucks, plus the size of the wheels, the board and the trucks. \"Dreadlocks move\" is now \"Dreadlocks Physics\".\n" +
             "0.12.18: The time of day now goes back to Default as soon as another map is loaded, without a flash of night or a dim light.\n" +
-            "0.12.17: When you load another map, the time of day goes back to Default. New notes about maps that look wrong at night.\n" +
             "Older versions: see the download page.";
 
         private enum UpState { NotChecked, Checking, Newest, Available, Failed }
@@ -11010,6 +11328,11 @@ namespace SkaterXLStatsMenu
                     string t = it.Text();
                     return t.Length == 0 ? 0f : TextH(stNote, t, cw) + 10f;
                 }
+                case ItemKind.Warn:
+                {
+                    string t = it.Text();
+                    return t.Length == 0 ? 0f : TextH(stWarn, t, cw - 36f) + 36f;
+                }
                 default:
                 {
                     float h = 90f;
@@ -11035,6 +11358,18 @@ namespace SkaterXLStatsMenu
                     string t = it.Text();
                     if (t.Length > 0 && e.type == EventType.Repaint)
                         Txt(new Rect(x, r.y + 4f, cw, r.height - 4f), t, stNote);
+                    break;
+                }
+                case ItemKind.Warn:
+                {
+                    string t = it.Text();
+                    if (t.Length > 0 && e.type == EventType.Repaint)
+                    {
+                        Rect box = new Rect(x, r.y + 6f, cw, r.height - 12f);
+                        GUI.DrawTexture(box, texWarn);
+                        GUI.DrawTexture(new Rect(box.x, box.y, 7f, box.height), texBlue);
+                        Txt(new Rect(box.x + 20f, box.y + 9f, box.width - 32f, box.height - 12f), t, stWarn);
+                    }
                     break;
                 }
                 case ItemKind.Action:
@@ -11200,7 +11535,7 @@ namespace SkaterXLStatsMenu
                     Txt(new Rect(x, r.y + 84f, cw, r.height - 84f), s.Note, stNote);
             }
 
-            float nv = DoSlider(new Rect(x, r.y + 46f, cw, 32f), s.Mult, s.Min, s.Max, noBase);
+            float nv = DoSlider(new Rect(x, r.y + 46f, cw, 32f), s.Mult, s.Min, s.Max, noBase, s.Def);
             if (!vanilla && !Mathf.Approximately(nv, s.Mult)) SetMult(s, nv);
         }
 
@@ -11216,8 +11551,8 @@ namespace SkaterXLStatsMenu
             return Snap(Mathf.Lerp(min, max, Mathf.Clamp01((mouseX - hit.x) / hit.width)), min, max);
         }
 
-        // Custom slider: grey track, blue fill + thumb, tick at 1.00x. Left drag sets, right-click resets.
-        private float DoSlider(Rect hit, float value, float min, float max, bool disabled)
+        // Custom slider: grey track, blue fill + thumb, tick at 1.00x (and a small orange mark at the recommended value). Left drag sets, right-click goes to the recommended value.
+        private float DoSlider(Rect hit, float value, float min, float max, bool disabled, float def)
         {
             Event e = Event.current;
             int id = GUIUtility.GetControlID(FocusType.Passive);   // always taken so ids stay stable
@@ -11231,7 +11566,7 @@ namespace SkaterXLStatsMenu
                     {
                         if (e.button == 1)
                         {
-                            value = Mathf.Clamp(1f, min, max);
+                            value = Mathf.Clamp(def, min, max);               // 0.12.21: the recommended value (it was 1.00x)
                             e.Use();
                         }
                         else if (e.button == 0)
@@ -11269,6 +11604,11 @@ namespace SkaterXLStatsMenu
                     GUI.DrawTexture(new Rect(hit.x, cy - 3f, hit.width, 6f), texTrack);
                     GUI.DrawTexture(new Rect(hit.x, cy - 3f, hit.width * t, 6f), texBlue);
                     GUI.DrawTexture(new Rect(hit.x + hit.width * tick - 1f, cy - 10f, 2f, 20f), texInk);
+                    if (Mathf.Abs(def - 1f) > 0.004f && texWarnBar != null)         // 0.12.21: a small orange mark at the recommended value
+                    {
+                        float dtick = Mathf.InverseLerp(min, max, Mathf.Clamp(def, min, max));
+                        GUI.DrawTexture(new Rect(hit.x + hit.width * dtick - 1.5f, cy - 7f, 3f, 14f), texWarnBar);
+                    }
                     GUI.DrawTexture(new Rect(hit.x + hit.width * t - 8f, cy - 14f, 16f, 28f), texBlue);
                     break;
                 }
