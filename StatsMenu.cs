@@ -1,4 +1,4 @@
-// Skater XL Stats Menu v0.12.21 - BepInEx 5 plugin.
+// Skater XL Stats Menu v0.12.22 - BepInEx 5 plugin.
 //
 // A right-side, two-level in-game menu (F9 key; Fn + F9 on laptops) that scales Skater XL's own gameplay settings live.
 // Main list -> pick a category -> a second page opens with the sliders. Blue X (top right) closes it.
@@ -7,6 +7,24 @@
 // is needed. 1.00x = stock. Right-click a slider to put it back to the recommended value (0.12.21; it was 1.00x). The long tick mark on each slider is 1.00x,
 // a small orange mark shows the recommended value when it is not 1.00x.
 // "Save as default" (Presets) writes BepInEx/config/skaterxl-statsmenu.cfg, which is re-applied on launch.
+//
+// 0.12.22 (0.12.21 plus pop sliders for grinds and slides, a smoother settle of shirts and tops after a stop, and the front foot first on nollie and fakie): (1) "Grind pop strength" (1.00x - 1.15x): the game's pop force is scaled while it pops you off a grind or
+//    a slide (PlayerData.OnPop, both overloads; Harmony prefix sets air.PopForce, postfix puts the game's value back). (2) "Sideways kick" (100 % = the game's own): right after
+//    such a pop the sideways part (across the rail) of the pop force is trimmed, and for 0.35 s afterwards the sideways speed the skater and the board GAIN is trimmed too
+//    (a Harmony postfix on GameplayController.FixedUpdateSM, between the game's logic and its ApplyData). The sideways speed is measured and written to the log even at 100 %,
+//    to find out where the kick comes from. NOT compiled, NOT tried yet.
+//    (3) Shirts and tops no longer pop back to the body when you stop: the cloth has no force that pulls it back, only the leash (maximum distance) holds it, and the leash used to shrink
+//    1.2 s - 2.6 s after the stop, in 12 mm steps every 0.25 s (each step snapped the cloth in). Now tops get their own speed level (clothTopLevel) that drops to "standing" 0.6 s after the
+//    stop (straight from fast, too), and the leash of a top shrinks in 2.5 mm steps every 0.05 s (RetractTick: no re-paint, it only moves Applied towards Target). Hair and pants keep the
+//    old timing and steps; the leash targets and the thresholds while riding are the same as before. NOT compiled, NOT tried yet.
+//    (4) "Slide pop strength" (1.00x - 1.15x): the same as Grind pop strength, for pops out of slides (GrindData.isSliding, read by reflection: tail, nose and board slides);
+//    Grind pop strength is for the truck grinds. (5) "Front foot first" (Feet and legs page, on by default) and "Back foot delay": when the game moves the feet into the nollie setup
+//    (entering Setup with animation.Nollie on) or when board.IsBackwards changes (fakie, and forward again), the foot nearer the nose follows the game as before and the back foot is held
+//    where it was (in the board's space) for the delay (0.15 s at 1.00x), then eased to the game's place over 0.25 s (StaggerStep, after StyleStep in the PrepIK postfix).
+//    It never holds a foot that is off the board, and it stops when a foot leaves the board. The log says each time it starts (first 12). NOT compiled, NOT tried yet.
+//    (6) The recommended / default settings (ShippedDefaults) are the author's own slider file again, with the four new sliders. (7) Front foot first no longer starts after a restart at the
+//    session marker: the start pose has both feet together and the board "turning" was taken for going forward again, so the back foot was held at the front foot's place. Now it is not started
+//    after a jump of the board or for 2 s after leaving Bailed / NONE / Footplant, going fakie only counts above 1.5 m/s, and the back foot is only held when it was 15 cm or more behind the front foot.
 //
 // 0.12.21 (0.12.20 plus four things): (1) right-click on a slider and "Reset this menu" go back to the RECOMMENDED value (Stat.Def, from ShippedDefaults), not to 1.00x;
 //    the recommended Flip speed is 2.09 and Scoop speed 1.4 now; Reverse to Vanilla still means 1.00x. (2) Feet and legs: a highlighted warning (feet may go through the board),
@@ -586,7 +604,7 @@ namespace SkaterXLStatsMenu
     // 0.11.0: the version in one place (the plugin attribute and the menu use it)
     public static class StatsMenuInfo
     {
-        public const string Version = "0.12.21";
+        public const string Version = "0.12.22";
     }
 
     // 0.10.0: runs after every other LateUpdate (execution order 32000), so the camera settings are put on the camera last.
@@ -807,6 +825,14 @@ namespace SkaterXLStatsMenu
         private int clothLevel;
         private float clothLevelTimer;
         private float clothPaintSpeed;                  // speed (0..1) the leash is painted for (see clothLevel)
+        // 0.12.22: tops and shirts have their own level, which drops to "standing" sooner after a stop (hair and pants keep clothLevel)
+        private int clothTopLevel;
+        private float clothTopTimer;
+        private float clothTopSpeed;
+        private float clothRetractTimer;
+        private int retractLogged;
+        private const float RetractStepM = 0.0025f;     // metres the leash of a top shrinks per step
+        private const float RetractEvery = 0.05f;       // seconds between two steps
         private Vector3 clothTravelFlat = Vector3.forward;   // horizontal part of the direction of travel
         private static readonly float[] LevelSpeed = { 0f, 0.4f, 0.85f };
         private Vector3 torsoFront = Vector3.forward;   // which way the torso faces (from the hip joints)
@@ -825,11 +851,32 @@ namespace SkaterXLStatsMenu
         private static float sStickThreshold = StickThresholdBase;
         private static string sLastPop = "";            // shown in the menu
         private static int sPopsLogged;
+        // 0.12.22: pop strength off grinds and slides, and the sideways-kick trim after the pop
+        private static float sGrindPopMult = 1f;        // multiplier on the pop force when you pop out of a truck grind (1.00 - 1.15)
+        private static float sSlidePopMult = 1f;        // the same for a slide (tail, nose, board slide)
+        private static System.Reflection.FieldInfo sSlideField, sTypeField;
+        private static bool sGrindFieldsTried;
+        private static string sPopKind = "";            // "slide (Tail)", "grind (BackTruck)": for the menu and the log
+        private static float sKickMult = 1f;            // 1 = the game's own sideways kick, 0 = all of the sideways push is trimmed
+        private const float KickWindow = 0.35f;         // seconds after the pop in which the sideways speed is watched (and trimmed)
+        private static float sPopForceSaved;            // the game's own PopForce, put back right after the pop
+        private static bool sPopForceChanged;
+        private static float sPopMultUsed = 1f;
+        private static bool sKickArmed;                 // set before the pop, used by the postfix right after it
+        private static Vector3 sKickRight;              // horizontal, across the rail
+        private static Vector3 sKickAcc0;               // the skater's pending force before the pop
+        private static bool sKickActive;                // the short window after the pop
+        private static float sKickUntil;
+        private static float sKickSkater0, sKickBoard0; // sideways speed (m/s) at the pop
+        private static float sKickPush, sKickPushCut;   // sideways speed the pop force itself added, and how much of it was trimmed
+        private static float sKickSkaterMax, sKickBoardMax;
+        private static int sKickLogged, sCenterLogged;
         private ConfigEntry<bool> straightPop;
         private ConfigEntry<bool> flipPopSide;
         private ConfigEntry<bool> popCoping;
         private ConfigEntry<string> popStick;
         private bool popPatched;
+        private bool kickPatched;
         private string popPatchError = "";
 
         // steeze / style (the patch below is static, so everything it reads is static too)
@@ -861,6 +908,7 @@ namespace SkaterXLStatsMenu
         private static int sStyleSamples;
         private static float sSampleClock;
         private ConfigEntry<bool> styleEnabled;
+        private ConfigEntry<bool> staggerFeet;
         private bool stylePatched;
         private string stylePatchError = "";
 
@@ -1019,6 +1067,20 @@ namespace SkaterXLStatsMenu
                 gc => StickThresholdBase, (gc, v) => sStickThreshold = Mathf.Clamp(v, 0.05f, 0.95f),
                 "How far you push the stick before it counts as left or right. 1.00x = 40% of the way.");
 
+            // 0.12.22: pop strength off grinds and slides, and the sideways kick trim
+            Stat popStrength = Add("Grind pop", "Grind pop strength", 1.0f, 1.15f,
+                gc => 1f, (gc, v) => sGrindPopMult = v,
+                "More pop when you ollie out of a grind on the trucks. 1.00x = the game's own, 1.15x = 15 % more.");
+            popStrength.Fmt = m => m <= 1.0005f ? "normal" : "+" + (100f * (m - 1f)).ToString("0", CultureInfo.InvariantCulture) + " %";
+            Stat slideStrength = Add("Grind pop", "Slide pop strength", 1.0f, 1.15f,
+                gc => 1f, (gc, v) => sSlidePopMult = v,
+                "More pop when you ollie out of a slide (tail slide, nose slide, board slide). 1.00x = the game's own, 1.15x = 15 % more.");
+            slideStrength.Fmt = m => m <= 1.0005f ? "normal" : "+" + (100f * (m - 1f)).ToString("0", CultureInfo.InvariantCulture) + " %";
+            Stat kickCut = Add("Grind pop", "Sideways kick", 0.0f, 1f,
+                gc => 1f, (gc, v) => sKickMult = v,
+                "100 % = the game's own. Lower it to trim the sideways push you get when you pop out of a grind, for example off the trucks with a trick.");
+            kickCut.Fmt = m => (100f * m).ToString("0", CultureInfo.InvariantCulture) + " %";
+
             // --- Trucks (the game restores these onto the joint drive; the joint is also written so it is instant)
             Add("Board settings", "Front truck tightness", 0.1f, 4f,
                 gc => gc.settings.gear.frontTruck.Spring,
@@ -1110,6 +1172,12 @@ namespace SkaterXLStatsMenu
             Add("Feet and legs", "Animation tweak speed", 0.1f, 4f,
                 gc => gc.settings.animTweakLerpSpeed, (gc, v) => gc.settings.animTweakLerpSpeed = v,
                 "How fast the animation reacts to style changes.");
+
+            // 0.12.22: how long the back foot waits when the front foot goes first (nollie and fakie)
+            Stat stagDelay = Add("Feet and legs", "Back foot delay", 0.25f, 3f,
+                gc => 1f, (gc, v) => sStagDelay = StagDelayBase * v,
+                "How long your back foot waits before it follows the front foot on a nollie or fakie. 1.00x = 0.15 s. Only works with Front foot first ON.");
+            stagDelay.Fmt = m => (StagDelayBase * m).ToString("0.00", CultureInfo.InvariantCulture) + " s";
 
             // --- Time of day (the three night sliders; the presets themselves are menu rows)
             Add("Time of day", "Night brightness", 0f, 2f,
@@ -1246,8 +1314,14 @@ namespace SkaterXLStatsMenu
         {
             Stat side = Find("Sideways pop strength");
             Stat thresh = Find("Stick threshold");
+            Stat strength = Find("Grind pop strength");
+            Stat slideStrength = Find("Slide pop strength");
+            Stat kick = Find("Sideways kick");
             c.Stats.Add(side);
             c.Stats.Add(thresh);
+            c.Stats.Add(strength);
+            c.Stats.Add(slideStrength);
+            c.Stats.Add(kick);
 
             c.Items.Add(HeaderItem("Pop off grinds"));
             c.Items.Add(NoteItem(() =>
@@ -1258,6 +1332,10 @@ namespace SkaterXLStatsMenu
             c.Items.Add(SliderItem(thresh));
             c.Items.Add(ActionItem(() => "Left / right: " + (flipPopSide.Value ? "FLIPPED" : "NORMAL"), ToggleFlipPopSide));
             c.Items.Add(ActionItem(() => "Also on coping: " + (popCoping.Value ? "ON" : "OFF"), ToggleCopingPop));
+            c.Items.Add(HeaderItem("Pop strength and sideways kick"));
+            c.Items.Add(SliderItem(strength));
+            c.Items.Add(SliderItem(slideStrength));
+            c.Items.Add(SliderItem(kick));
             c.Items.Add(NoteItem(() =>
                 popPatched
                     ? "Using the " + (sRightStick ? "right" : "left") + " stick. Last pop off a grind: " +
@@ -1330,6 +1408,12 @@ namespace SkaterXLStatsMenu
             AddResetRow(style);                                     // 0.12.21: right under the on/off button (it was at the bottom of the page)
             style.Items.Add(SliderItem(Find("Nose foot position")));
             style.Items.Add(SliderItem(Find("Tail foot position")));
+            style.Items.Add(HeaderItem("Nollie and fakie feet"));
+            style.Items.Add(NoteItem(() =>
+                "When your feet change to the nollie setup, or the board goes fakie (or forward again), the front foot (the one closer to the nose) moves first " +
+                "and the back foot follows a moment later."));
+            style.Items.Add(ActionItem(() => "Front foot first: " + (staggerFeet.Value ? "ON" : "OFF"), ToggleStagger));
+            style.Items.Add(SliderItem(Find("Back foot delay")));
             style.Items.Add(HeaderItem("Flips and shuvits"));
             style.Items.Add(SliderItem(Find("Trick leg reach")));
             style.Items.Add(SliderItem(Find("Foot clearance")));
@@ -1699,6 +1783,10 @@ namespace SkaterXLStatsMenu
                 "The leg that pops gets its full steeze (leg stretch in tricks) in goofy and switch riding too, the same as in " +
                 "regular riding. Turn it off to get the game's own behaviour back.");
             sSameSteeze = sameSteezeCfg.Value;
+            staggerFeet = Config.Bind("Style", "FrontFootFirst", true,
+                "Nollie and fakie: when your feet change to the nollie setup or the board goes fakie (or forward again), the front foot (the one closer to the nose) " +
+                "moves first and the back foot follows a moment later. Turn it off to get the game's own foot movement back. Toggle it from the Feet and legs menu.");
+            sStagger = staggerFeet.Value;
             camAimCfg = Config.Bind("Camera", "KeepLookingAtSkater", true,
                 "When the camera is moved up or to the side (Camera menu), it turns to keep the skater in the picture. Off: it only slides. Toggle it from the Camera menu.");
             camLightCfg = Config.Bind("Camera", "Light", true,
@@ -1726,6 +1814,7 @@ namespace SkaterXLStatsMenu
             StartUpdateCheck();
             DebugStart();
             InstallPopPatch();
+            InstallKickPatch();
             InstallStylePatch();
             InstallSteezePatch();
             InstallFlipPatch();
@@ -1753,9 +1842,32 @@ namespace SkaterXLStatsMenu
                     System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic);
                 var harmony = new HarmonyLib.Harmony("local.skaterxl.statsmenu");
                 // the 6-argument overload (prefix, postfix, transpiler, finalizer, IL manipulator); the 5-argument one is obsolete
-                harmony.Patch(target, new HarmonyLib.HarmonyMethod(prefix), null, null, null, null);
+                System.Reflection.MethodInfo postfix = typeof(StatsMenuPlugin).GetMethod("GrindPopPostfix",
+                    System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic);
+                harmony.Patch(target, new HarmonyLib.HarmonyMethod(prefix),
+                    postfix != null ? new HarmonyLib.HarmonyMethod(postfix) : null, null, null, null);
                 popPatched = true;
                 Logger.LogInfo("Straight pop: patched PlayerData.OnPop(float, Vector3).");
+                // 0.12.22: the game's pop without a side direction (used when a grind was entered from the centre): only for the strength and the kick trim
+                try
+                {
+                    System.Reflection.MethodInfo plain = typeof(PlayerData).GetMethod("OnPop",
+                        System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public |
+                        System.Reflection.BindingFlags.NonPublic,
+                        null, Type.EmptyTypes, null);
+                    System.Reflection.MethodInfo plainPrefix = typeof(StatsMenuPlugin).GetMethod("CenterPopPrefix",
+                        System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic);
+                    if (plain != null && plainPrefix != null)
+                    {
+                        harmony.Patch(plain, new HarmonyLib.HarmonyMethod(plainPrefix),
+                            postfix != null ? new HarmonyLib.HarmonyMethod(postfix) : null, null, null, null);
+                        Logger.LogInfo("Grind pop: patched PlayerData.OnPop().");
+                    }
+                }
+                catch (Exception e2)
+                {
+                    Logger.LogWarning("Grind pop: could not patch PlayerData.OnPop(). " + e2.Message);
+                }
             }
             catch (Exception e)
             {
@@ -1772,6 +1884,10 @@ namespace SkaterXLStatsMenu
             try
             {
                 Vector3 gameSide = __1;
+                sPopForceChanged = false;
+                sKickArmed = false;
+                bool onCoping = __instance.grind.CopingDetected;
+                bool deliberate = false;                        // 0.12.22: the plugin itself pushes you to one side (stick), so the kick trim stays out of it
 
                 if (!sCoping && __instance.grind.CopingDetected)
                 {
@@ -1805,6 +1921,7 @@ namespace SkaterXLStatsMenu
                     if (along.sqrMagnitude < 0.0001f)
                     {
                         __1 = gameSide * sSideAmount;
+                        deliberate = true;
                         result = "stick " + x.ToString("0.00", CultureInfo.InvariantCulture) + ", rail direction unknown, game's side";
                     }
                     else
@@ -1814,10 +1931,14 @@ namespace SkaterXLStatsMenu
                         float sign = x > 0f ? 1f : -1f;
                         if (sFlipSide) sign = -sign;
                         __1 = travelRight * (sign * sSideAmount);
+                        deliberate = Mathf.Abs(sSideAmount) > 0.001f;
                         result = (sign > 0f ? "right" : "left") + " (stick " + x.ToString("0.00", CultureInfo.InvariantCulture) + ")";
                     }
                 }
 
+                BeginGrindPop(__instance, onCoping, deliberate);
+                if (sPopKind.Length > 0) result += ", " + sPopKind;
+                if (sPopForceChanged) result += ", pop strength x" + sPopMultUsed.ToString("0.00", CultureInfo.InvariantCulture);
                 sLastPop = PopShown(result);
                 if (self != null && sPopsLogged < 10)
                 {
@@ -1836,12 +1957,226 @@ namespace SkaterXLStatsMenu
             }
         }
 
+        // 0.12.22: true when the grind you pop out of is a slide (the game's own flag GrindData.isSliding: tail, nose and board slides). Read by reflection,
+        // so a field that is not public does not stop the build; sPopKind gets a short name for the log.
+        private static bool GrindKind(PlayerData pd)
+        {
+            try
+            {
+                if (!sGrindFieldsTried)
+                {
+                    sGrindFieldsTried = true;
+                    System.Reflection.BindingFlags f = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public |
+                                                       System.Reflection.BindingFlags.NonPublic;
+                    sSlideField = typeof(GrindData).GetField("isSliding", f);
+                    sTypeField = typeof(GrindData).GetField("type", f);
+                }
+                object boxed = pd.grind;
+                bool slide = sSlideField != null && (bool)sSlideField.GetValue(boxed);
+                string t = sTypeField != null ? sTypeField.GetValue(boxed).ToString() : "?";
+                sPopKind = (slide ? "slide (" : "grind (") + t + ")";
+                return slide;
+            }
+            catch (Exception)
+            {
+                sPopKind = "kind unknown";
+                return false;
+            }
+        }
+
+        // 0.12.22: shared by both pops. Scales the game's pop force (the postfix puts it back) and remembers what the kick trim needs.
+        private static void BeginGrindPop(PlayerData pd, bool onCoping, bool deliberate)
+        {
+            sKickArmed = false;
+            sPopKind = "";
+            if (onCoping) return;
+            bool slide = GrindKind(pd);
+            float mult = slide ? sSlidePopMult : sGrindPopMult;
+            if (mult > 1.001f)
+            {
+                sPopForceSaved = pd.air.PopForce;
+                pd.air.PopForce = sPopForceSaved * mult;
+                sPopForceChanged = true;
+                sPopMultUsed = mult;
+            }
+            if (deliberate) return;
+            Vector3 al = pd.grind.Direction;
+            al.y = 0f;
+            if (al.sqrMagnitude < 0.0001f) return;
+            al.Normalize();
+            sKickRight = Vector3.Cross(Vector3.up, al);
+            sKickAcc0 = pd.skater.skaterRigidbody.acceleration;
+            sKickArmed = true;
+        }
+
+        // The game's pop without a side direction: used when the grind was not entered from the right or the left.
+        // The plugin only scales the strength here and trims the sideways kick; the direction is the game's own.
+        private static void CenterPopPrefix(PlayerData __instance)
+        {
+            try
+            {
+                sPopForceChanged = false;
+                sKickArmed = false;
+                if (!__instance.air.WasGrindingOnPop || __instance.currentState != PlayerStateEnum.BeginPop) return;
+                BeginGrindPop(__instance, __instance.grind.CopingDetected, false);
+                if (!__instance.grind.CopingDetected) sLastPop = "the game's own pop (grind entered from the centre).";
+                if (self != null && sCenterLogged < 4)
+                {
+                    sCenterLogged++;
+                    self.Logger.LogInfo("Pop off grind: the game's own pop without a side direction (grind entered from the centre), " + sPopKind +
+                        (sPopForceChanged ? ", pop strength x" + sPopMultUsed.ToString("0.00", CultureInfo.InvariantCulture) : "") + ".");
+                }
+            }
+            catch (Exception e)
+            {
+                if (self != null && sCenterLogged < 4)
+                {
+                    sCenterLogged++;
+                    self.Logger.LogWarning("Grind pop (centre) error: " + e);
+                }
+            }
+        }
+
+        // Runs right after the game's pop. It puts the game's pop force back and trims the sideways part of the pop's own push.
+        private static void GrindPopPostfix(PlayerData __instance)
+        {
+            try
+            {
+                if (sPopForceChanged)
+                {
+                    __instance.air.PopForce = sPopForceSaved;
+                    sPopForceChanged = false;
+                }
+                if (!sKickArmed) return;
+                sKickArmed = false;
+
+                // the pop adds its force to the skater's pending force (the game applies it after its logic), so what the pop added is the difference
+                Vector3 acc1 = __instance.skater.skaterRigidbody.acceleration;
+                float pushAcc = Vector3.Dot(acc1 - sKickAcc0, sKickRight);
+                float dt = Time.fixedDeltaTime;
+                float k = Mathf.Clamp01(1f - sKickMult);
+                sKickPush = pushAcc * dt;
+                sKickPushCut = 0f;
+                if (k > 0.001f && Mathf.Abs(pushAcc) > 0.0001f)
+                {
+                    __instance.skater.skaterRigidbody.acceleration = acc1 - sKickRight * (pushAcc * k);
+                    sKickPushCut = pushAcc * k * dt;
+                }
+                sKickSkater0 = Vector3.Dot(__instance.skater.skaterRigidbody.velocity, sKickRight);
+                sKickBoard0 = Vector3.Dot(__instance.board.boardRigidbody.velocity, sKickRight);
+                sKickSkaterMax = 0f;
+                sKickBoardMax = 0f;
+                sKickUntil = Time.time + KickWindow;
+                sKickActive = true;
+            }
+            catch (Exception e)
+            {
+                sKickActive = false;
+                if (self != null && sKickLogged < 12)
+                {
+                    sKickLogged++;
+                    self.Logger.LogWarning("Grind pop (after the pop) error: " + e);
+                }
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void InstallKickPatch()
+        {
+            try
+            {
+                System.Reflection.MethodInfo target = typeof(GameplayController).GetMethod("FixedUpdateSM",
+                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public |
+                    System.Reflection.BindingFlags.NonPublic);
+                System.Reflection.MethodInfo post = typeof(StatsMenuPlugin).GetMethod("KickWindowPostfix",
+                    System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic);
+                if (target == null || post == null)
+                {
+                    Logger.LogWarning("Grind pop: GameplayController.FixedUpdateSM was not found, so the sideways kick slider cannot trim after the pop.");
+                    return;
+                }
+                var harmony = new HarmonyLib.Harmony("local.skaterxl.statsmenu.kick");
+                harmony.Patch(target, null, new HarmonyLib.HarmonyMethod(post), null, null, null);
+                kickPatched = true;
+                Logger.LogInfo("Grind pop: patched GameplayController.FixedUpdateSM (sideways kick window).");
+            }
+            catch (Exception e)
+            {
+                Logger.LogWarning("Grind pop: could not patch GameplayController.FixedUpdateSM. " + e);
+            }
+        }
+
+        // Runs after the game's state logic and before it applies its data, every physics step. For a short time after a pop off a grind it
+        // measures how much sideways speed (across the rail) the skater and the board gain, and trims it by the Sideways kick slider.
+        private static void KickWindowPostfix(GameplayController __instance)
+        {
+            if (!sKickActive) return;
+            try
+            {
+                PlayerData pd = __instance.playerData;
+                PlayerStateEnum st = pd.currentState;
+                bool airborne = st == PlayerStateEnum.BeginPop || st == PlayerStateEnum.Pop ||
+                                st == PlayerStateEnum.InAir || st == PlayerStateEnum.Release;
+                if (!airborne || Time.time > sKickUntil)
+                {
+                    KickFinish();
+                    return;
+                }
+                float k = Mathf.Clamp01(1f - sKickMult);
+                Vector3 vs = pd.skater.skaterRigidbody.velocity;
+                Vector3 vb = pd.board.boardRigidbody.velocity;
+                float dvS = Vector3.Dot(vs, sKickRight) - sKickSkater0;
+                float dvB = Vector3.Dot(vb, sKickRight) - sKickBoard0;
+                if (Mathf.Abs(dvS) > Mathf.Abs(sKickSkaterMax)) sKickSkaterMax = dvS;
+                if (Mathf.Abs(dvB) > Mathf.Abs(sKickBoardMax)) sKickBoardMax = dvB;
+                if (k > 0.001f)
+                {
+                    pd.skater.skaterRigidbody.velocity = vs - sKickRight * (dvS * k);
+                    pd.board.boardRigidbody.velocity = vb - sKickRight * (dvB * k);
+                }
+            }
+            catch (Exception e)
+            {
+                sKickActive = false;
+                if (self != null && sKickLogged < 12)
+                {
+                    sKickLogged++;
+                    self.Logger.LogWarning("Grind pop (kick window) error: " + e);
+                }
+            }
+        }
+
+        private static void KickFinish()
+        {
+            sKickActive = false;
+            string push = sKickPush.ToString("0.00", CultureInfo.InvariantCulture);
+            string sk = sKickSkaterMax.ToString("0.00", CultureInfo.InvariantCulture);
+            string bd = sKickBoardMax.ToString("0.00", CultureInfo.InvariantCulture);
+            sLastPop = sLastPop + " Sideways speed (m/s): pop push " + push + ", skater " + sk + ", board " + bd + ".";
+            if (self != null && sKickLogged < 12)
+            {
+                sKickLogged++;
+                string cut = Mathf.Clamp01(1f - sKickMult) > 0.001f
+                    ? "; trimmed by " + (100f * Mathf.Clamp01(1f - sKickMult)).ToString("0", CultureInfo.InvariantCulture) + " % (the pop push alone: " +
+                      sKickPushCut.ToString("0.00", CultureInfo.InvariantCulture) + ")"
+                    : "; nothing trimmed (Sideways kick is 100 %)";
+                self.Logger.LogInfo("Pop off grind: sideways speed in the first " + KickWindow.ToString("0.00", CultureInfo.InvariantCulture) +
+                    " s (m/s, before any trim; + is to the right of the rail's direction): pop push " + push + ", skater up to " + sk + ", board up to " + bd + cut + ".");
+            }
+        }
+
         // ---------------------------------------------------------------- steeze / style
         // Skater XL works out where each foot should go in PlayerData.PrepIK() (the animation's foot, the trick pose, the
         // offsets, and a limit of 0.7 m from the hip), then IKController.ApplyData() hands ik.leftFoot and ik.rightFoot to
         // the leg IK. PrepIK builds both from scratch on every call, so a postfix that moves them here never adds up from
         // one frame to the next, and switching it off puts everything back at once. Everything below only moves the
         // two foot targets: a foot whose IK weight is 0 (the one pushing on the ground) is left to the animation.
+        private void ToggleStagger()
+        {
+            staggerFeet.Value = !staggerFeet.Value;
+            SyncFeatureFlags();
+        }
+
         private void ToggleStyle()
         {
             styleEnabled.Value = !styleEnabled.Value;
@@ -2088,15 +2423,35 @@ namespace SkaterXLStatsMenu
 
         private static void PrepIKPostfix(PlayerData __instance)
         {
-            if (sStyleErrors >= 10) return;         // something is wrong: leave the game alone from now on
-            try
+            if (sStyleErrors < 10)                  // something is wrong when it gets to 10: leave the game alone from then on
             {
-                StyleStep(__instance);
+                try
+                {
+                    StyleStep(__instance);
+                }
+                catch (Exception e)
+                {
+                    sStyleErrors++;
+                    if (self != null && sStyleErrors <= 3) self.Logger.LogWarning("Style error: " + e);
+                }
             }
-            catch (Exception e)
+            // 0.12.22: front foot first on nollie and fakie (its own switch, it does not need Feet and legs tweaks)
+            if (sStagger && sStagErrors < 5)
             {
-                sStyleErrors++;
-                if (self != null && sStyleErrors <= 3) self.Logger.LogWarning("Style error: " + e);
+                try
+                {
+                    StaggerStep(__instance);
+                }
+                catch (Exception e)
+                {
+                    sStagErrors++;
+                    if (self != null && sStagErrors <= 3) self.Logger.LogWarning("Front foot first error: " + e);
+                }
+            }
+            else if (!sStagger)
+            {
+                sStagT = -1f;
+                sStagPrevValid = false;
             }
         }
 
@@ -2281,6 +2636,195 @@ namespace SkaterXLStatsMenu
                         Vector3.Dot(rf0 - bpos, up), sRightOffW, rOn, (rf0 - rh).magnitude));
                 }
             }
+        }
+
+        // ---------------------------------------------------------------- front foot first (nollie and fakie), 0.12.22
+        // The game moves both feet into the nollie setup (or into the fakie stance) at the same moment, so both slide the same way at once. Here the foot
+        // nearer the nose is left as the game has it, and the back foot is held where it was (in the board's space) for a moment, then eased to the
+        // game's place. It only works while both feet are on the board, and it stops at once when one leaves it.
+        private const float StagDelayBase = 0.15f;      // seconds the back foot waits (at 1.00x)
+        private const float StagBlend = 0.25f;          // seconds the back foot needs to get to the game's place
+        private static bool sStagger = true;
+        private static float sStagDelay = StagDelayBase;
+        private static bool sStagPrevValid, sStagNoseKnown, sStagLeftIsNose, sStagPrevBack, sStagBackIsLeft;
+        private static float sStagPrevNollie, sStagClock;
+        private static float sStagT = -1f;              // seconds since the change; -1 = nothing is held
+        private static PlayerStateEnum sStagPrevState;
+        private static Vector3 sStagHeldPos, sStagPrevL, sStagPrevR;            // in the board's space
+        private static Quaternion sStagHeldRot = Quaternion.identity, sStagPrevRotL = Quaternion.identity, sStagPrevRotR = Quaternion.identity;
+        private static int sStagLogged, sStagErrors, sStagSkipLogged;
+        private static Vector3 sStagPrevBpos;
+        private static float sStagQuietUntil;           // no start before this (real time): a restart or a respawn has just happened
+
+        private static void StaggerStep(PlayerData d)
+        {
+            float now = Time.realtimeSinceStartup;
+            float rawDt = now - sStagClock;
+            float dt = Mathf.Clamp(rawDt, 0f, 0.1f);
+            sStagClock = now;
+
+            Quaternion boardRot = d.board.boardRigidbody.rotation;
+            if (Quaternion.Dot(boardRot, boardRot) < 0.5f) return;      // no board data yet
+            Vector3 bpos = d.board.boardRigidbody.position;
+            Vector3 fwd = d.board.boardRigidbody.forward;               // toward the nose
+            Vector3 lf = d.ik.leftFoot.position;
+            Vector3 rf = d.ik.rightFoot.position;
+            Vector3 lh = d.ik.leftHip.position;
+            Vector3 rh = d.ik.rightHip.position;
+            if (!Finite(bpos) || !Finite(fwd) || !Finite(lf) || !Finite(rf) || !Finite(lh) || !Finite(rh)) return;
+            float speed = d.board.boardRigidbody.velocity.magnitude;
+            if (float.IsNaN(speed) || float.IsInfinity(speed)) speed = 0f;
+            Quaternion lr = d.ik.leftFoot.rotation;
+            Quaternion rr = d.ik.rightFoot.rotation;
+
+            PlayerStateEnum st = d.currentState;
+            bool lOn = d.skater.LeftFootOnBoard;
+            bool rOn = d.skater.RightFootOnBoard;
+            bool grounded = st == PlayerStateEnum.Riding || st == PlayerStateEnum.Pushing || st == PlayerStateEnum.Setup ||
+                            st == PlayerStateEnum.Braking || st == PlayerStateEnum.Manual;
+            bool airborne = st == PlayerStateEnum.BeginPop || st == PlayerStateEnum.Pop || st == PlayerStateEnum.InAir || st == PlayerStateEnum.Release;
+            float nollie = d.animation.Nollie;                          // 0 or 1: the game's nollie setup
+            bool backwards = d.board.IsBackwards;
+
+            // which foot is the front one: the one nearer the nose (only updated while both are on the board and well apart)
+            float along = Vector3.Dot(lf - rf, fwd);
+            if (lOn && rOn && Mathf.Abs(along) > 0.2f)
+            {
+                sStagLeftIsNose = along > 0f;
+                sStagNoseKnown = true;
+            }
+
+            Quaternion inv = Quaternion.Inverse(boardRot);
+
+            // a restart at the session marker, a respawn or a teleport: the board jumps, and the feet start in the game's start pose (together, the back foot
+            // at the front foot's place). Nothing starts for a moment, and anything that is held is let go.
+            bool jumped = sStagPrevValid && rawDt < 0.5f && (bpos - sStagPrevBpos).magnitude > 0.5f + 2.5f * speed * Mathf.Max(rawDt, 0.02f);
+            sStagPrevBpos = bpos;
+            bool wasOut = sStagPrevState == PlayerStateEnum.Bailed || sStagPrevState == PlayerStateEnum.NONE ||
+                          sStagPrevState == PlayerStateEnum.Footplant || sStagPrevState == PlayerStateEnum.Tutorial;
+            bool isOut = st == PlayerStateEnum.Bailed || st == PlayerStateEnum.NONE ||
+                         st == PlayerStateEnum.Footplant || st == PlayerStateEnum.Tutorial;
+            if (jumped || (wasOut && !isOut) || isOut)
+            {
+                sStagT = -1f;
+                sStagQuietUntil = now + 2f;
+            }
+
+            // what starts it: going into the setup for a nollie, the game turning the nollie on while on the ground (a nollie manual), the board going fakie or forward again
+            bool trigger = false;
+            string why = "";
+            if (sStagPrevValid && now >= sStagQuietUntil)
+            {
+                if (st == PlayerStateEnum.Setup && sStagPrevState != PlayerStateEnum.Setup && nollie > 0.5f) { trigger = true; why = "nollie setup"; }
+                else if (grounded && nollie > 0.5f && sStagPrevNollie <= 0.5f) { trigger = true; why = "nollie"; }
+                else if (grounded && speed > 1.5f && backwards != sStagPrevBack) { trigger = true; why = backwards ? "going fakie" : "forward again"; }
+            }
+            sStagPrevNollie = nollie;
+            sStagPrevBack = backwards;
+            sStagPrevState = st;
+
+            if (trigger && sStagNoseKnown && lOn && rOn && sStagDelay > 0.01f)
+            {
+                bool backIsLeft = !sStagLeftIsNose;
+                Vector3 held = backIsLeft ? sStagPrevL : sStagPrevR;
+                // only a foot that stood on the board is held (a foot in the air is never held), and only when it really was behind the front foot
+                // (the start pose after a restart has both feet together: holding that would keep the back foot at the front foot's place)
+                Vector3 frontPrev = sStagLeftIsNose ? sStagPrevL : sStagPrevR;
+                float apart = frontPrev.z - held.z;                     // along the board, + = the back foot is behind the front foot
+                if (apart <= 0.15f)
+                {
+                    if (self != null && sStagSkipLogged < 6)
+                    {
+                        sStagSkipLogged++;
+                        self.Logger.LogInfo(string.Format(CultureInfo.InvariantCulture,
+                            "Front foot first: not used for {0} (state {1}): the feet were only {2:0} cm apart along the board, so the back foot is left to the game.",
+                            why, st, apart * 100f));
+                    }
+                }
+                else if (FootLift(held, Vector3.right, Vector3.up, Vector3.forward) < 0.5f)
+                {
+                    sStagBackIsLeft = backIsLeft;
+                    sStagHeldPos = held;
+                    sStagHeldRot = backIsLeft ? sStagPrevRotL : sStagPrevRotR;
+                    sStagT = 0f;
+                    if (self != null && sStagLogged < 12)
+                    {
+                        sStagLogged++;
+                        self.Logger.LogInfo(string.Format(CultureInfo.InvariantCulture,
+                            "Front foot first: {0} (state {1}, nollie {2:0.0}, backwards {3}): the {4} foot goes first, the {5} foot waits {6:0.00} s and then follows over {7:0.00} s.",
+                            why, st, nollie, backwards, backIsLeft ? "right" : "left", backIsLeft ? "left" : "right", sStagDelay, StagBlend));
+                    }
+                }
+            }
+
+            Vector3 outL = lf;
+            Vector3 outR = rf;
+            Quaternion outLR = lr;
+            Quaternion outRR = rr;
+            bool holding = false;
+            if (sStagT >= 0f)
+            {
+                if (!(lOn && rOn && (grounded || airborne)))
+                {
+                    sStagT = -1f;                                       // a foot left the board, or something else is going on: the game's own feet
+                }
+                else
+                {
+                    sStagT += dt * (grounded ? 1f : 4f);                // popping: hurry up
+                    float u = (sStagT - sStagDelay) / StagBlend;
+                    if (u >= 1f)
+                    {
+                        sStagT = -1f;
+                    }
+                    else
+                    {
+                        float w = u <= 0f ? 0f : u * u * (3f - 2f * u);
+                        bool leftBack = sStagBackIsLeft;
+                        Vector3 game = leftBack ? lf : rf;
+                        Quaternion gameRot = leftBack ? lr : rr;
+                        Vector3 hip = leftBack ? lh : rh;
+                        Vector3 p = Vector3.Lerp(bpos + boardRot * sStagHeldPos, game, w);
+                        // the leg never stretches further than the game's own foot would
+                        float limit = Mathf.Max((game - hip).magnitude * 1.1f, LegComfort);
+                        Vector3 v = p - hip;
+                        float len = v.magnitude;
+                        if (len > limit && len > 0.0001f) p = hip + v * (limit / len);
+                        Quaternion q = Quaternion.Slerp(boardRot * sStagHeldRot, gameRot, w);
+                        Vector3 front = leftBack ? rf : lf;
+                        if (Finite(p) && (p - front).sqrMagnitude < 0.12f * 0.12f && w < 0.5f)
+                        {
+                            sStagT = -1f;                               // the held foot is on top of the other foot: something is wrong, the game's feet
+                        }
+                        else if (Finite(p))
+                        {
+                            holding = true;
+                            if (leftBack) { outL = p; outLR = q; }
+                            else { outR = p; outRR = q; }
+                        }
+                    }
+                }
+            }
+
+            if (holding)
+            {
+                if (sStagBackIsLeft)
+                {
+                    d.ik.leftFoot.position = outL;
+                    d.ik.leftFoot.rotation = outLR;
+                }
+                else
+                {
+                    d.ik.rightFoot.position = outR;
+                    d.ik.rightFoot.rotation = outRR;
+                }
+            }
+
+            // what the feet really were this time (for the next change)
+            sStagPrevL = inv * (outL - bpos);
+            sStagPrevR = inv * (outR - bpos);
+            sStagPrevRotL = inv * outLR;
+            sStagPrevRotR = inv * outRR;
+            sStagPrevValid = true;
         }
 
         private void Update()
@@ -2898,6 +3442,7 @@ namespace SkaterXLStatsMenu
             sStraight = straightPop.Value && !vanilla;
             sStyleOn = styleEnabled.Value && !vanilla;
             sSameSteeze = sameSteezeCfg.Value && !vanilla;
+            sStagger = staggerFeet != null && staggerFeet.Value && !vanilla;
         }
 
         private void ToggleVanilla()
@@ -4548,10 +5093,11 @@ namespace SkaterXLStatsMenu
                 "Gravity=1.54", "Body spin speed=5", "Pump force=1.34", "Auto-pump force=1.14", "Push force=1.09", "Top push speed=1.47",
                 "Pop force=0.95", "High pop force=0.97", "Body lift on pop=1", "Flip speed=2.09", "Board forward flip=0.49", "Scoop speed=1.4",
                 "Shuv-it speed=1.18", "Double shuv-it speed=1.08", "Grind friction (dynamic)=1.36", "Grind friction (static)=1",
-                "Grind speed damping=1.86", "Sideways pop strength=0", "Stick threshold=2", "Front truck tightness=0.92",
+                "Grind speed damping=1.86", "Sideways pop strength=0", "Stick threshold=2", "Grind pop strength=1.15", "Slide pop strength=1.15", "Sideways kick=0",
+                "Front truck tightness=0.92",
                 "Back truck tightness=0.92", "Front truck damping=1", "Back truck damping=1", "Nose foot position=1", "Tail foot position=1",
                 "Trick leg reach=1.4", "Foot clearance=1", "Foot offset=1", "Foot offset on pop=1", "Leg steeze blend speed=1.74",
-                "Knee rotation speed=1", "Leg steeze tweak speed=1.77", "Animation tweak speed=1.77", "Night brightness=1.65",
+                "Knee rotation speed=1", "Leg steeze tweak speed=1.77", "Animation tweak speed=1.77", "Back foot delay=1", "Night brightness=1.65",
                 "Night light strength=1.4", "Building lights=1", "Night light limit=0.93", "Backdrop brightness=1", "Camera up / down=1",
                 "Camera left / right=1", "Camera zoom=0.97", "Camera light brightness=1", "Body lean in turns=0.96",
                 "Cloth wind=3", "Cloth flutter=3", "Cloth speed effect=3", "Cloth front protection=1.15", "Cloth sleeve clearance=1",
@@ -4891,6 +5437,7 @@ namespace SkaterXLStatsMenu
             public Vector3 PaintDir;                    // direction of travel (horizontal, in the garment's own space) the leash was painted for
             public float DirTimer;                      // how long the direction has been different from PaintDir
             public bool DirDirty;                       // the leash should be re-painted, eased in
+            public bool Retract;                        // 0.12.22: a top whose leash is still shrinking in small steps (RetractTick)
             public Transform DriveBone;                 // hair: the bone it is skinned to (the head) ...
             public Matrix4x4 DriveBind;                 // ... and that bone's bind pose (mesh space -> bone space)
             public bool DriveTried;
@@ -6195,6 +6742,15 @@ namespace SkaterXLStatsMenu
                     }
                 }
 
+                // 0.12.22: the small steps of a leash that shrinks (shirts and tops after a stop)
+                clothRetractTimer -= Time.unscaledDeltaTime;
+                if (clothRetractTimer <= 0f)
+                {
+                    clothRetractTimer = RetractEvery;
+                    foreach (ClothEntry e in clothed.Values)
+                        if (e.Retract) RetractTick(e);
+                }
+
                 // 0.9.3: a garment whose shape could not be measured (see ComputeClothWeights) is taken off and made again a little later
                 List<SkinnedMeshRenderer> remake = null;
                 foreach (KeyValuePair<SkinnedMeshRenderer, ClothEntry> kv in clothed)
@@ -6310,6 +6866,27 @@ namespace SkaterXLStatsMenu
             else
             {
                 clothLevelTimer = 0f;
+            }
+
+            // 0.12.22: the same thresholds for tops, but a stop is noticed after 0.6 s (instead of 1.2 s), and from "fast" it goes straight to "standing"
+            int wantTop = clothTopLevel;
+            if (clothTopLevel == 0) { if (speed01 > 0.22f) wantTop = 1; }
+            else if (clothTopLevel == 1) { if (speed01 > 0.70f) wantTop = 2; else if (speed01 < 0.08f) wantTop = 0; }
+            else { if (speed01 < 0.08f) wantTop = 0; else if (speed01 < 0.40f) wantTop = 1; }
+            if (wantTop != clothTopLevel)
+            {
+                clothTopTimer += Time.deltaTime;
+                if (clothTopTimer > (wantTop == 0 ? 0.6f : 1.2f))
+                {
+                    clothTopLevel = wantTop;
+                    clothTopTimer = 0f;
+                    clothTopSpeed = LevelSpeed[clothTopLevel];
+                    foreach (ClothEntry e in clothed.Values) if (!e.Hair && !e.Legs) e.DirDirty = true;
+                }
+            }
+            else
+            {
+                clothTopTimer = 0f;
             }
 
             if (speed01 > 0.25f)
@@ -8225,6 +8802,9 @@ namespace SkaterXLStatsMenu
             bool settle = e.SettleUntil > Time.unscaledTime;            // 0.9.5: a spike fix: every particle is held at the model's position for a moment
             float biggest = 0f;
             bool more = false;
+            bool top = !e.Hair && !e.Legs;                              // 0.12.22: a top shrinks its leash in small steps, by RetractTick
+            bool retract = false;
+            float bigShrink = 0f;
             for (int i = 0; i < n; i++)
             {
                 float cur = first ? co[i].maxDistance : e.Applied[i];
@@ -8234,7 +8814,13 @@ namespace SkaterXLStatsMenu
                     float d = next - cur;
                     float up = e.Swing ? 0.024f : step;                         // 0.12.21: swinging hair gets its leash back twice as fast after pieces were held
                     if (d > up) { next = cur + up; more = true; }
-                    else if (d < -step && !(snap && next < 0.02f)) { next = cur - step; more = true; }
+                    else if (top && d < -RetractStepM && !(snap && next < 0.02f))
+                    {
+                        next = cur - RetractStepM;
+                        retract = true;
+                        if (-d > bigShrink) bigShrink = -d;
+                    }
+                    else if (!top && d < -step && !(snap && next < 0.02f)) { next = cur - step; more = true; }
                 }
                 float change = Mathf.Abs(next - cur);
                 if (change > biggest) biggest = change;
@@ -8249,6 +8835,52 @@ namespace SkaterXLStatsMenu
                 for (int i = 0; i < n; i++) e.Applied[i] = co[i].maxDistance;
             }
             if (more || settle) e.DirDirty = true;                      // keep easing at the next apply (while settling: until the leash comes back)
+            if (retract)
+            {
+                if (!e.Retract && retractLogged < 8)
+                {
+                    retractLogged++;
+                    Logger.LogInfo(string.Format(CultureInfo.InvariantCulture,
+                        "Cloth: {0}: the leash shrinks smoothly after a stop (up to {1:0.0} cm, in {2:0.0} mm steps every {3:0.00} s).",
+                        e.Name, bigShrink * 100f, RetractStepM * 1000f, RetractEvery));
+                }
+                e.Retract = true;
+            }
+        }
+
+        // 0.12.22: runs every RetractEvery seconds for a top whose leash is still above what it should be (set by WriteLeash). It only moves the
+        // leash that was written last (Applied) down towards what is wanted (Target) by one small step. Nothing is painted again, so it is light.
+        private void RetractTick(ClothEntry e)
+        {
+            Cloth c = e.Sim;
+            if (c == null || e.Applied == null || e.Target == null || e.Applied.Length != e.Target.Length)
+            {
+                e.Retract = false;
+                return;
+            }
+            ClothSkinningCoefficient[] co = c.coefficients;
+            if (co == null || co.Length != e.Applied.Length)
+            {
+                e.Retract = false;
+                return;
+            }
+            bool changed = false;
+            bool left = false;
+            for (int i = 0; i < co.Length; i++)
+            {
+                float cur = e.Applied[i];
+                float t = e.Target[i];
+                if (cur > t + 0.0002f)
+                {
+                    float next = Mathf.Max(t, cur - RetractStepM);
+                    co[i].maxDistance = next;
+                    e.Applied[i] = next;
+                    changed = true;
+                    if (next > t + 0.0002f) left = true;
+                }
+            }
+            if (changed) c.coefficients = co;
+            e.Retract = left;
         }
 
         // ---- ponytails (0.9.1)
@@ -8841,7 +9473,7 @@ namespace SkaterXLStatsMenu
                 return;
             }
 
-            float speed01 = clothPaintSpeed;
+            float speed01 = e.Legs ? clothPaintSpeed : clothTopSpeed;                 // 0.12.22: pants keep the old level, tops have their own
             // which way each particle faces: read once, so that every re-paint gives the same result (the normals of a
             // cloth that is moving differ a little from one moment to the next, and so did the leash)
             if (e.Normals == null || e.Normals.Length != n)
@@ -10365,6 +10997,7 @@ namespace SkaterXLStatsMenu
 
         // what is new in the recent versions, in plain words (the newest first); older ones are on the download page
         private const string UpdateChangelog =
+            "0.12.22: Grind settings has three new sliders: Grind pop strength and Slide pop strength (up to 15 % more pop when you ollie out of a truck grind or a slide) and Sideways kick (trims the sideways push after a pop off a grind). Shirts and tops settle back smoothly when you stop. On the Feet and legs page, \"Front foot first\" makes the front foot move first and the back foot follow when you go nollie or fakie, and it no longer shows the back foot at the front foot's place after you restart at the session marker. The recommended settings are now the author's own, with the new sliders.\n" +
             "0.12.21: Right-click and Reset this menu now go back to the recommended settings. Feet and legs has a warning, and its Reset button is at the top. " +
             "Dreadlocks no longer pull into triangles after tricks and grinds. On Linux, the TV video in District One is switched off, because it can freeze the game there.\n" +
             "0.12.20: The board sizes now also show in the replay editor.\n" +

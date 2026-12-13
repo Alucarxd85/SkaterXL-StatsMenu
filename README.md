@@ -7,7 +7,7 @@ A mod for **Skater XL**. It adds a menu on the right side of the screen. With it
 This is a fan-made mod. It is not made by the Skater XL developers.
 
 > [!IMPORTANT]
-> **Version 0.12.21. Tested on the Skater XL beta, version 1.2.7.8**, on Linux with Proton. It should also work on Windows, but I haven't tested that yet.
+> **Version 0.12.22. Tested on the Skater XL beta, version 1.2.7.8**, on Linux with Proton. It should also work on Windows, but I haven't tested that yet.
 
 ### Credits
 
@@ -19,12 +19,13 @@ This is a fan-made mod. It is not made by the Skater XL developers.
 
 - **Sliders for the game's settings:** gravity, pump, push, pop, flip, grinds and trucks. A slider means "times the normal value". **1.00x is the game's own value.** Flips and body spin can go faster than the game allows.
 - **Board settings:** change how wide your board is (7 to 10 inches), how wide the trucks are, and how big the wheels are. This changes how the board looks. Grinds and landings stay the same.
-- **Presets:** save your settings so they come back every time you start the game. **Recommended settings** loads the settings of the person who made the mod. There are also four slots with names you type.
+- **Presets:** save your settings so they come back every time you start the game. **Recommended settings** loads the settings of the person who made the mod (this includes Grind pop strength 1.15x, Slide pop strength 1.15x and Sideways kick 0 %). There are also four slots with names you type.
 - **Straight pop off grinds:** stops the sideways kick when you ollie out of a grind.
-- **Feet and legs:** where your feet stand and how your legs look in tricks. **Careful:** these settings can make your feet go through the board, or catch on it, when you land. If that happens, click **Reset this menu**.
+- **Pop strength off grinds and slides:** the sliders **Grind pop strength** (truck grinds) and **Slide pop strength** (tail, nose and board slides), both on the Grind settings page, give you up to 15 % more pop when you ollie out of them. The slider **Sideways kick** trims the sideways push you can get when you pop out of a grind, for example off the trucks with a trick. 100 % is the game's own. *(New in 0.12.22. The log shows how big the sideways push really was.)*
+- **Feet and legs:** where your feet stand and how your legs look in tricks. **Front foot first** (on by default) makes the front foot move first and the back foot follow when you go nollie or fakie; **Back foot delay** sets how long the back foot waits. *(New in 0.12.22, still being tested.)* **Careful:** these settings can make your feet go through the board, or catch on it, when you land. If that happens, click **Reset this menu**.
 - **Time of day:** morning, noon, afternoon, evening or night. Night adds a moon and lights. It goes back to **Default** when you load another map. *(Experimental.)*
 - **Camera:** move the camera up, down, left and right, zoom in and out, and turn on a **camera light**. The light shines the way the camera looks, like someone filming you from behind with a flashlight, so the skater is lit from the back. It only shines at night.
-- **Animation:** the clothes, hair and dreadlocks of your skater move a little while you skate. The clothes of the pro skaters and of the female skater stay still (see *Good to know*). *(Experimental.)*
+- **Animation:** the clothes, hair and dreadlocks of your skater move a little while you skate. The clothes of the pro skaters and of the female skater stay still (see *Good to know*). Shirts and tops settle back smoothly when you stop. *(Experimental.)*
 - **Updates:** the menu shows your version in the lower left corner and tells you when a new version is out (a blue **UPDATE AVAILABLE**). It never installs anything by itself. You download the new version yourself.
 
 ## What you need first
